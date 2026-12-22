@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   verify:
-    name: Lint, Type Check and Build
+    name: Lint, Type Check, Test and Build
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -35,6 +35,9 @@ jobs:
 
       - name: Run TypeScript checks
         run: npm run typecheck
+
+      - name: Run unit tests
+        run: npm test
 
       - name: Build application
         run: npm run build
