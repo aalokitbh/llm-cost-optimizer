@@ -26,3 +26,15 @@ verified authentication.
 initialize the Next.js application, establish automated
 testing, research provider pricing, and begin implementing
 the baseline cost calculator.
+
+## Day 2 — 2026-12-22
+
+**Hours worked:** 5
+
+**Shipped today:** Set up the Next.js app, added GitHub Actions and Vitest, and merged the validated token cost helper with 15 tests. The monthly calculator and optimization logic carried over.
+
+**Learned:** Practised TypeScript functions, testing exceptions and keeping sub-cent amounts unrounded while calculating costs.
+
+**Stuck on:** None reported.
+
+**Tomorrow:** Finish the pricing catalogue, connect it to the baseline and work towards the workload editor and results.

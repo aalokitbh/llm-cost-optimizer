@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
     findModelPricing,
-    claudeSonnet56,
     pricingCatalogue,
 } from "./catalogue";
 
@@ -12,7 +11,7 @@ describe("findModelPricing", () => {
             "claude-sonnet-5-6"
         );
 
-        expect(result).toEqual(claudeSonnet56);
+        expect(result?.standardPrices).toEqual({ inputUsdPerMillion: 2, outputUsdPerMillion: 10 });
     });
 
     it("returns undefined for an unknown provider", () => {

@@ -1,4 +1,4 @@
-import { findModelPricing } from "./pricing/catalogue";
+import { findModelPricing, fits } from "./pricing/catalogue";
 
 export const TASKS = ["chat", "classification", "summarisation", "code", "rag", "agentic"] as const;
 export const QUALITIES = ["frontier", "balanced", "economy"] as const;
@@ -43,8 +43,9 @@ export function validateWorkload(value: unknown): Workload {
     }
     const line = value as Record<string, unknown>;
     const { provider, modelId } = line;
-    if (typeof provider !== "string" || typeof modelId !== "string" ||
-        !findModelPricing(provider, modelId)) {
+    const model = typeof provider === "string" && typeof modelId === "string"
+        ? findModelPricing(provider, modelId) : undefined;
+    if (!model) {
         throw new RangeError("Choose a listed provider and model.");
     }
     const task = TASKS.find(option => option === line.task);
@@ -58,8 +59,12 @@ export function validateWorkload(value: unknown): Workload {
         outputTokens * requestsPerMonth].every(Number.isSafeInteger)) {
         throw new RangeError("Token volume exceeds the safe integer range.");
     }
+    if (!fits(model, inputTokens, outputTokens)) {
+        throw new RangeError("This request exceeds the selected model’s token limits.");
+    }
     return {
-        provider, modelId, task, quality, requestsPerMonth, inputTokens, outputTokens,
+        provider: model.provider, modelId: model.modelId, task, quality,
+        requestsPerMonth, inputTokens, outputTokens,
         prefixPercent: percent(line.prefixPercent, "Repeated prefix"),
         batchPercent: percent(line.batchPercent, "Batch share"),
     };
