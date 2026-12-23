@@ -30,4 +30,10 @@ Run `python3 scripts/verify-intake-postgres.py supabase/intake.sql` separately a
 
 - Real local production build, no credentials. A description returned an explicit manual-entry message, the existing two lines stayed intact and calculation still worked.
 - Separate loopback fixture serving a synthetic response. An unchecked draft could not produce a report. Changing the input count from 800 to 900 cleared its inferred tag and unchecked review. The edited value and remaining tags survived reload. At 1,000 requests with 200 output tokens, the baseline after review was $1.80 + $2.00 = $3.80. The low-savings message appeared.
-- Live extraction accuracy and hosted database behaviour still require configured services.
+- For #17, an isolated local test used the existing production UI, an in-memory route and simulated upstream responses. HTTP 503 preserved the prompt and offered manual entry. A valid reply produced one reviewable draft. Confirming it showed $1.60 input and $2.00 output, totaling $3.60 per month.
+- Additional tests check schema limits, HTTP 400 and 503 handling, sanitized development diagnostics and absence of retries. See [the live observations](PROMPTS.md#december-23-investigation-of-issue-17) for the distinction between browser fixtures and hosted services.
+
+### Issue #17 verification on December 23
+
+- The live Next.js endpoint on localhost:3000 returned HTTP 200 in 3.29 seconds with the normal deadlines. See [PROMPTS.md](PROMPTS.md#december-23-investigation-of-issue-17) for the returned values and inference flags.
+- `npm run check` passed lint, type checking and all 83 tests. Turbopack failed to bind a local port while processing CSS in the development sandbox. The separate production build with `npm run build -- --webpack` passed.

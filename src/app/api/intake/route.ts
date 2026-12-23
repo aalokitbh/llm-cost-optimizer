@@ -98,6 +98,9 @@ export async function POST(request: Request) {
         return failure(503, "AI intake is unavailable.");
     }
 
+    let stage = "gemini_request";
+    let upstreamStatus: number | null = null;
+
     try {
         const response = await fetch(
             "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
@@ -107,10 +110,28 @@ export async function POST(request: Request) {
                 body: JSON.stringify(generationRequest(text)),
             }
         );
-        if (!response.ok) throw new Error("Extraction failed");
-        const lines = readSuggestions(await response.json(), text);
+        upstreamStatus = response.status;
+        stage = "gemini_http_response";
+
+        if (!response.ok) {
+            throw new Error("Extraction failed");
+        }
+
+        stage = "response_parsing";
+        const data: unknown = await response.json();
+
+        stage = "schema_validation";
+        const lines = readSuggestions(data, text);
+
         return Response.json({ lines }, { headers });
     } catch (error) {
+        if (process.env.NODE_ENV === "development") {
+            console.error(`[Gemini Intake Error] stage=${stage} status=${upstreamStatus ?? "none"}`);
+        }
+
+        if (upstreamStatus === 503) {
+            return failure(503, "AI intake is temporarily unavailable.");
+        }
         return error instanceof Error && error.name === "TimeoutError"
             ? failure(504, "AI intake timed out.")
             : failure(502, "We couldn't extract a reliable workload.");

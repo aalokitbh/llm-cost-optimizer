@@ -30,6 +30,17 @@ describe("reviewable workload extraction", () => {
         expect(schema).toEqual(request.generationConfig.responseJsonSchema);
     });
 
+    it("keeps nested array limits out of Gemini's grammar and enforces them on review", () => {
+        const request = generationRequest(text);
+        const lines = request.generationConfig.responseJsonSchema.properties.lines;
+        expect(lines).not.toHaveProperty("maxItems");
+        expect(lines.items.properties.inferred).not.toHaveProperty("maxItems");
+        expect(request.systemInstruction.parts[0].text).toContain(`up to ${MAX_LINES} lines`);
+        const full = Array(MAX_LINES).fill(line);
+        expect(reviewDrafts({ lines: full })).toHaveLength(MAX_LINES);
+        expect(() => reviewDrafts({ lines: [...full, line] })).toThrow("Invalid line count");
+    });
+
     it("keeps explicit flags and marks values absent from the description", () => {
         const [result] = readSuggestions(completion({ lines: [line] }), text);
         expect(result.workload).toEqual(workload);
@@ -166,6 +177,28 @@ describe("intake route with mocked network", () => {
             .mockRejectedValueOnce(new DOMException("Timed out", "TimeoutError"));
         expect((await POST(request())).status).toBe(504);
         expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([400, 503])("redacts an upstream HTTP %i and avoids retries", async status => {
+        vi.stubEnv("NODE_ENV", "development");
+        const diagnostic = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+            mockFetch.mockResolvedValueOnce(Response.json("reserved"))
+                .mockResolvedValueOnce(Response.json({ error: { message: "private details" } }, { status }));
+            const response = await POST(request());
+            expect(response.status).toBe(status === 503 ? 503 : 502);
+            expect(response.headers.get("cache-control")).toBe("no-store");
+            const body = await response.text();
+            expect(body).toContain("manually");
+            expect(body).not.toContain("private details");
+            if (status === 503) expect(body).toContain("temporarily unavailable");
+            expect(diagnostic.mock.calls).toEqual([
+                [`[Gemini Intake Error] stage=gemini_http_response status=${status}`],
+            ]);
+            expect(mockFetch).toHaveBeenCalledTimes(2);
+        } finally {
+            diagnostic.mockRestore();
+        }
     });
 
     it("offers a manual fallback for invalid provider responses", async () => {
