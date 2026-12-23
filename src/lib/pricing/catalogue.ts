@@ -1,41 +1,45 @@
 import type { ModelPricing } from "./types";
+import { rateCards } from "./rate-cards";
 
-export const claudeSonnet56: ModelPricing = {
-    provider: "Anthropic",
-    modelId: "claude-sonnet-5-6",
-    displayName: "Claude Sonnet 5.6",
+export const pricingCatalogue: readonly ModelPricing[] = rateCards;
 
-    standardPrices: {
-        inputUsdPerMillion: 2,
-        outputUsdPerMillion: 10,
-    },
+export function findModelPricing(provider: string, modelId: string): ModelPricing | undefined {
+    return pricingCatalogue.find(model => model.provider === provider && model.modelId === modelId);
+}
 
-    batchPrices: {
-        inputUsdPerMillion: 1,
-        outputUsdPerMillion: 5,
-    },
+export function fits(model: ModelPricing, input: number, output: number) {
+    return input + output <= model.contextWindow && output <= (model.maxOutputTokens ?? model.contextWindow);
+}
 
-    cachePrices: {
-        readUsdPerMillion: 0.10,
-        write5mUsdPerMillion: 2.50,
-        write1hUsdPerMillion: 4,
-    },
-
-    sourceUrl: "https://platform.claude.com/docs/en/about-claude/pricing",
-    checkedAt: "2026-12-23",
-};
-
-export const pricingCatalogue: readonly ModelPricing[] = [
-    claudeSonnet56,
-];
-
-export function findModelPricing(
-    provider: string,
-    modelId: string
-): ModelPricing | undefined {
-    return pricingCatalogue.find(
-        (model) =>
-            model.provider === provider &&
-            model.modelId === modelId
-    );
+// Prices depend on the request, never on the monthly sum of its tokens.
+export function ratesFor(model: ModelPricing, input: number, offPeak = false) {
+    if (offPeak && model.offPeak) {
+        return {
+            standard: model.offPeak,
+            batch: model.batchPrices,
+            cache: model.cachePrices && {
+                ...model.cachePrices, readUsdPerMillion: model.offPeak.readUsdPerMillion,
+                writeUsdPerMillion: model.offPeak.inputUsdPerMillion,
+            },
+        };
+    }
+    const band = model.longContext;
+    const long = band && input > band.above;
+    const inFactor = long ? band.inputFactor : 1;
+    const outFactor = long ? band.outputFactor : 1;
+    const scale = (rates: ModelPricing["standardPrices"]) => ({
+        inputUsdPerMillion: rates.inputUsdPerMillion * inFactor,
+        outputUsdPerMillion: rates.outputUsdPerMillion * outFactor,
+    });
+    const cache = model.cachePrices;
+    return {
+        standard: scale(model.standardPrices),
+        batch: model.batchPrices && scale(model.batchPrices),
+        cache: cache && {
+            ...cache, readUsdPerMillion: cache.readUsdPerMillion * inFactor,
+            writeUsdPerMillion: cache.writeUsdPerMillion * inFactor,
+            longWriteUsdPerMillion: cache.longWriteUsdPerMillion === undefined
+                ? undefined : cache.longWriteUsdPerMillion * inFactor,
+        },
+    };
 }

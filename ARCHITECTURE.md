@@ -9,3 +9,15 @@ The workload is the boundary between user input and arithmetic. Each of 1–10 l
 `calculateBaseline` multiplies each token count by requests and applies its own standard per-million rate. Savings are compared with an uncached, on-demand baseline. Annual costs assume twelve equal months. We use ordinary floating-point USD for estimates, preserve sub-cent amounts until display, and reject non-finite results. A billing ledger would need fixed-precision arithmetic and actual request-level metering.
 
 `TESTS.md` includes an independently calculated example and the local verification commands.
+
+## Model selection and cost attribution
+
+Each candidate must fit the prompt and output limits. Rates depend on the size of **one** request. With no time-of-day distribution, the scenario selects one DeepSeek billing window for the entire comparison. Peak is the conservative default. Task tiers are judgment calls recorded in MODEL_TIERS.md.
+
+1. Evaluate each fitting model with the chosen task floor. Order by post-batch, post-cache cost, with list spend and quality as tie-breakers. Keep the incumbent if a switch would increase spend. If it misses the floor, flag that explicitly. Report the signed change in standard spend, even if the replacement has a higher list price.
+2. Round the batchable request count down. Charge that group at its own rate, where published. No rate means no batch saving.
+3. Price the repeated prefix separately from the rest. Model a short-lived cache with 80% hits by default, at least one fill per traffic group, and the provider's prefix minimum. This adjustable scenario represents four hits for every five attempts on warm traffic. It is not measured customer behaviour. Charge writes on misses. When stacking is documented, apply the batch multiplier to the cached segment of batch traffic. Otherwise leave it uncached. Compare with all-sync caching and use the cheaper plan. Unknown minimums, ineligible prefixes and uneconomic writes receive no cache credit.
+4. For balanced workloads only, try routing a minority of assumed easy requests to an economical model and fully reprice both groups. The default 20% is a sensitivity case, chosen to leave four out of five requests on the primary model. Set it to zero without an independently identified easy subset. Never relax a frontier constraint. Report only the additional reduction.
+5. Show the hypothetical Meterline commitment separately. Opting in applies 20% once to the remainder. This assumes the assignment discount can stack with eligible rates. It is neither a vendor quote nor a guarantee.
+
+These are deterministic text estimates. We hold token usage constant across providers, ignore classifier overhead and assume the selected cache retention is sufficient. Actual tokenisation, latency, retry volume, locality and quality can change the ranking. The shortlist compares models before optional split routing and commitment.
