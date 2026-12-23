@@ -38,3 +38,22 @@ the baseline cost calculator.
 **Stuck on:** None reported.
 
 **Tomorrow:** Finish the pricing catalogue, connect it to the baseline and work towards the workload editor and results.
+
+## Day 3 — 2026-12-23
+
+**Hours worked:** Pending personal time log. Automated execution time is excluded.
+
+**Shipped today:** Expanded the catalogue, built the monthly baseline and optimization engine, and added the Tokenfold editor and results dashboard. Added an optional AI intake route with editable suggestions, a required review step and a manual fallback. Browser checks covered unconfigured intake and a separate synthetic success response. No live AI call was made.
+
+**Learned:** A higher list price can still yield a lower bill after eligible discounts. Comparing only list prices hid a valid candidate in an early implementation. A regression test now checks this case.
+
+**Stuck on:** Live AI verification needs credentials. Local PostgreSQL initialization was blocked by the development sandbox, so the isolated reservation tests were added to CI. While GitHub access was being established, the first two changes were developed against locally drafted criteria. Issues #9 and #10 were published after their branches were pushed. The remaining issues were posted before their respective pull requests.
+
+**Tomorrow:** Work on report storage, privacy, lead capture, email and shareable links. Confirm the service configuration needed for live tests.
+
+### Assumptions and decisions
+
+- The assignment leaves the easy-request split open. A 20% scenario for balanced workloads keeps most requests on the primary model. A zero setting removes the assumption. The initial 80% hit rate represents four out of five warm requests, with the first write still charged. Both are editable.
+- Model switching, eligible batching and cache reuse precede split routing. The optional 20% Meterline discount applies once to the remaining cost. The assumed ability to stack it must be checked against any real contract.
+- The DeepSeek API evidence supports two distinct current model IDs. Counting an alias as a third tier would duplicate a model. This remains a coverage exception. Where prefix minimums could not be verified, the estimate omits a cache discount.
+- Ten workload lines bound the review screen and extraction size. The user can always enter them manually. Intake reserves against maximum token rates to limit exposure even under concurrent requests.

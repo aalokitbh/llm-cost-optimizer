@@ -19,3 +19,15 @@ Run `npm test -- src/lib/cost/optimize.test.ts`. The suite covers evidence field
 Run `npm test -- src/lib/draft.test.ts`. The suite covers unfinished fields and inferred labels after reload, explicit zero versus missing numbers, damaged or oversized drafts, stale select values, slider bounds and the two-line sample.
 
 In a local production build, the sample retained 150,000 and 300,000 requests after reload. The displayed baseline was $1,725.00. With default assumptions the estimate was $82.60 per month, falling to $66.08 when enabling the hypothetical commitment. Both the editor and the report fit a 390-pixel viewport. Duplication added a third line and removal restored two. These observations use illustrative inputs and the 2026-12-23 rate cards.
+
+### Plain-English intake
+
+Run `npm test -- src/lib/intake/intake.test.ts`. These tests use mocked network responses. They cover prompt and schema parity, explicit and missing inference flags, unknown models, negative volumes, invalid percentages, extra prices, invalid, duplicate or absent inferred keys, persistent draft review, blocked, truncated, empty and oversized replies, request order, pseudonymous reservations, model and generation settings, stalled uploads, malformed or oversized bodies, absent credentials, ambiguous addresses, both quota limits, unknown reservation results, database errors, inference timeout and invalid output.
+
+Run `python3 scripts/verify-intake-postgres.py supabase/intake.sql` separately as a non-root user with PostgreSQL server binaries and pg_config. CI includes this check in addition to `npm run check`. It creates a disposable cluster with a private Unix socket. It checks role access, isolation, invalid tags, 18 simultaneous requests for one IP, 36 across IPs, migration reapplication and expiration boundaries. It does not connect to the developer's database.
+
+### Browser checks on December 23
+
+- Real local production build, no credentials. A description returned an explicit manual-entry message, the existing two lines stayed intact and calculation still worked.
+- Separate loopback fixture serving a synthetic response. An unchecked draft could not produce a report. Changing the input count from 800 to 900 cleared its inferred tag and unchecked review. The edited value and remaining tags survived reload. At 1,000 requests with 200 output tokens, the baseline after review was $1.80 + $2.00 = $3.80. The low-savings message appeared.
+- Live extraction accuracy and hosted database behaviour still require configured services.

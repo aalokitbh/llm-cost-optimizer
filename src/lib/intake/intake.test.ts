@@ -1,0 +1,178 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST } from "../../app/api/intake/route";
+import { MAX_LINES } from "../workload";
+import { readFileSync } from "node:fs";
+import { generationRequest, readSuggestions } from "./extraction";
+import { reviewDrafts } from "./review";
+import { parseDraft, restore } from "../draft";
+
+const workload = {
+    provider: "Anthropic", modelId: "claude-sonnet-5-6",
+    requestsPerMonth: 1000, inputTokens: 500, outputTokens: 100,
+    task: "chat", quality: "balanced", prefixPercent: 0, batchPercent: 0,
+};
+const line = { workload, inferred: ["inputTokens", "outputTokens"] };
+const text = "1000 chat calls a month";
+
+function completion(payload: unknown, finishReason = "STOP") {
+    const parts = [{ thought: true, text: "discard" }, { text: JSON.stringify(payload) }];
+    return { candidates: [{ finishReason, content: { parts } }] };
+}
+
+describe("reviewable workload extraction", () => {
+    it("keeps the documented prompt and schema in sync with the request", () => {
+        const docs = readFileSync("PROMPTS.md", "utf8");
+        const request = generationRequest(text);
+        const template = docs.split("```text")[1].split("```")[0].trim();
+        const source = request.systemInstruction.parts[0].text;
+        expect(template.replace("{{cataloguePairs}}", source.split("\n").at(-1)!)).toBe(source);
+        const schema = JSON.parse(docs.split("```json")[1].split("```")[0]);
+        expect(schema).toEqual(request.generationConfig.responseJsonSchema);
+    });
+
+    it("keeps explicit flags and marks values absent from the description", () => {
+        const [result] = readSuggestions(completion({ lines: [line] }), text);
+        expect(result.workload).toEqual(workload);
+        expect(result.inferred).toEqual(expect.arrayContaining(["provider", "quality", "inputTokens"]));
+        expect(result.inferred).not.toContain("requestsPerMonth");
+    });
+
+    it("flags omitted fields even if the model claims everything was explicit", () => {
+        const result = readSuggestions(completion({ lines: [{ workload, inferred: [] }] }), text);
+        expect(result[0].inferred).toEqual(expect.arrayContaining(["provider", "modelId", "inputTokens",
+            "outputTokens", "quality", "prefixPercent", "batchPercent"]));
+    });
+
+    it.each([
+        ["unknown model", { ...line, workload: { ...workload, modelId: "unsupported" } }],
+        ["negative requests", { ...line, workload: { ...workload, requestsPerMonth: -1 } }],
+        ["range violation", { ...line, workload: { ...workload, prefixPercent: 101 } }],
+        ["invented price", { ...line, workload: { ...workload, price: 0 } }],
+        ["unknown inferred key", { ...line, inferred: ["price"] }],
+        ["duplicate inferred key", { ...line, inferred: ["quality", "quality"] }],
+        ["missing inferred metadata", { workload }],
+    ])("rejects all lines on %s", (_, invalid) => {
+        expect(() => readSuggestions(completion({ lines: [line, invalid] }), text)).toThrow();
+    });
+
+    it("preserves every generated line for review even without inference flags", () => {
+        const drafts = reviewDrafts({ lines: [line, { ...line, inferred: [] }] });
+        const restored = restore(JSON.stringify(drafts));
+        expect(restored.map(d => d.generated)).toEqual([true, true]);
+        expect(restored[0].inferred).toEqual(line.inferred);
+        expect(restored.map(parseDraft)).toEqual([workload, workload]);
+        expect(() => reviewDrafts({ lines: [line], savings: 100 })).toThrow();
+    });
+
+    it("rejects truncated, blocked, empty and oversized responses", () => {
+        for (const response of [
+            completion({ lines: [line] }, "MAX_TOKENS"), { candidates: [] },
+            completion({ lines: [] }), completion({ lines: Array(MAX_LINES + 1).fill(line) }),
+        ]) expect(() => readSuggestions(response, text)).toThrow();
+    });
+});
+
+const mockFetch = vi.fn<typeof fetch>();
+function request(raw = JSON.stringify({ text }), ip = "192.0.2.1") {
+    return new Request("https://example.test/api/intake", {
+        method: "POST", body: raw,
+        headers: { "content-type": "application/json", "x-vercel-forwarded-for": ip },
+    });
+}
+
+describe("intake route with mocked network", () => {
+    beforeEach(() => {
+        vi.stubGlobal("fetch", mockFetch);
+        vi.stubEnv("VERCEL", "1");
+        vi.stubEnv("GEMINI_API_KEY", "mock-llm");
+        vi.stubEnv("SUPABASE_SECRET_KEY", "sb_secret_mock");
+        vi.stubEnv("SUPABASE_URL", "https://test.supabase.co");
+        vi.stubEnv("INTAKE_IP_SECRET", "x".repeat(32));
+    });
+    afterEach(() => {
+        mockFetch.mockReset();
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+    });
+
+    it("reserves using a pseudonym before a single provider call", async () => {
+        mockFetch.mockResolvedValueOnce(Response.json("reserved"))
+            .mockResolvedValueOnce(Response.json(completion({ lines: [line] })));
+        const response = await POST(request());
+        expect(response.status).toBe(200);
+        expect(response.headers.get("cache-control")).toBe("no-store");
+        expect((await response.json()).lines[0].workload).toEqual(workload);
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+        const [[rpc, reservation], [provider, options]] = mockFetch.mock.calls;
+        expect(String(rpc)).toContain("/rest/v1/rpc/reserve_intake");
+        expect(JSON.parse(String(reservation?.body))).toEqual({ ip_hash: expect.stringMatching(/^[a-f0-9]{64}$/) });
+        expect(String(provider)).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent");
+        expect(options?.redirect).toBe("error");
+        const payload = JSON.parse(String(options?.body));
+        expect(payload.tools).toBeUndefined();
+        expect(payload.generationConfig).toMatchObject({
+            candidateCount: 1, maxOutputTokens: 2048, responseMimeType: "application/json",
+            responseJsonSchema: { type: "object", required: ["lines"] },
+        });
+    });
+
+    it("cancels a stalled upload without reserving a slot", async () => {
+        vi.useFakeTimers();
+        const cancel = vi.fn();
+        const body = new ReadableStream<Uint8Array>({ cancel });
+        const pending = POST(new Request("https://example.test/api/intake", {
+            method: "POST", body, duplex: "half", headers: { "content-type": "application/json" },
+        } as RequestInit));
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect((await pending).status).toBe(408);
+        expect(cancel).toHaveBeenCalledOnce();
+        expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("fails before reservation on empty, malformed or oversized input", async () => {
+        expect((await POST(request("invalid"))).status).toBe(400);
+        expect((await POST(request('{"text": " "}'))).status).toBe(400);
+        expect((await POST(request(JSON.stringify({ text: "x".repeat(2001) })))).status).toBe(413);
+        expect((await POST(request(" ".repeat(12289)))).status).toBe(413);
+        expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("fails closed without trusted IP or configuration", async () => {
+        expect((await POST(request(undefined, "1.2.3.4, 1.2.3.5"))).status).toBe(503);
+        vi.stubEnv("SUPABASE_SECRET_KEY", undefined);
+        expect((await POST(request())).status).toBe(503);
+        expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it.each([["budget", 429], ["ip_limit", 429], ["unexpected", 503]])(
+        "skips Gemini on reservation result %s", async (value, status) => {
+            mockFetch.mockResolvedValueOnce(Response.json(value));
+            expect((await POST(request())).status).toBe(status);
+            expect(mockFetch).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it("never forwards a database error to the user or proceeds to Gemini", async () => {
+        mockFetch.mockRejectedValueOnce(new Error("db-details"));
+        const response = await POST(request());
+        expect(response.status).toBe(503);
+        expect(await response.text()).not.toContain("db-details");
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not retry an ambiguous timeout", async () => {
+        mockFetch.mockResolvedValueOnce(Response.json("reserved"))
+            .mockRejectedValueOnce(new DOMException("Timed out", "TimeoutError"));
+        expect((await POST(request())).status).toBe(504);
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("offers a manual fallback for invalid provider responses", async () => {
+        mockFetch.mockResolvedValueOnce(Response.json("reserved"))
+            .mockResolvedValueOnce(Response.json({ candidates: [] }));
+        const response = await POST(request());
+        expect(response.status).toBe(502);
+        expect((await response.json()).error).toContain("manually");
+    });
+});

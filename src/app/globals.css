@@ -325,3 +325,36 @@ td small { display: block; }
 @media (forced-colors: active) {
     select { appearance: auto; background-image: none; }
 }
+
+/* Plain-English intake is optional. The manual form remains visible. */
+.intake { border-bottom: 1px solid var(--rule); background: #faf9ff; }
+.intake summary, .review {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.875rem var(--gutter);
+    font-size: 0.875rem;
+}
+.intake summary::-webkit-details-marker { display: none; }
+.intake summary::after {
+    content: "";
+    margin-left: auto;
+    width: 0.5rem;
+    height: 0.5rem;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+.intake[open] summary::after { transform: rotate(225deg); }
+.intake form { padding: 0.25rem var(--gutter) 1.25rem; }
+.intake label { font-size: 0.875rem; font-weight: 600; }
+.intake .error { margin: 0.75rem 0 0; }
+.intake-actions { display: flex; gap: 1rem; align-items: center; justify-content: space-between; margin-top: 0.875rem; }
+.intake-actions small { max-width: 40rem; }
+.intake-actions button { flex: none; }
+.review { background: #faf9ff; border-top: 1px solid var(--rule); }
+.review input { flex: none; width: 1.125rem; height: 1.125rem; }
+@media (max-width: 650px) {
+    .intake-actions { align-items: stretch; flex-direction: column; gap: 0.75rem; }
+    .intake .split { flex-wrap: wrap; }
+}

@@ -1,7 +1,7 @@
 import { QUALITIES, TASKS, fields, MAX_LINES, validateWorkload, type Workload } from "./workload";
 
 export type Field = keyof Workload;
-export type Draft = { values: Record<Field, string>; inferred: Field[] };
+export type Draft = { values: Record<Field, string>; inferred: Field[]; generated?: true };
 export const storageKey = "tokenfold.workloads.v1";
 
 export function draftOf(w: Workload, inferred: Field[] = []): Draft {
@@ -51,7 +51,9 @@ export function restore(raw: string): Draft[] {
                 /^\d+(\.\d+)?$/.test(v) && Number(v) <= 100)) {
             throw new Error("Unsupported draft options.");
         }
-        return { values, inferred: item.inferred };
+        const row: Draft = { values, inferred: item.inferred };
+        if (item.generated === true) row.generated = true;
+        return row;
     });
 }
 
