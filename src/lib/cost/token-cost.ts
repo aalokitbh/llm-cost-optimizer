@@ -4,7 +4,6 @@ export function calculateTokenCost(
     tokens: number,
     pricePerMillionUsd: number
 ): number {
-    // Implement the calculation here
     if (!Number.isSafeInteger(tokens) || tokens < 0) {
         throw new RangeError(
             "Token count must be a non-negative safe integer"
