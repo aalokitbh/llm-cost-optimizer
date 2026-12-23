@@ -21,3 +21,11 @@ Each candidate must fit the prompt and output limits. Rates depend on the size o
 5. Show the hypothetical Meterline commitment separately. Opting in applies 20% once to the remainder. This assumes the assignment discount can stack with eligible rates. It is neither a vendor quote nor a guarantee.
 
 These are deterministic text estimates. We hold token usage constant across providers, ignore classifier overhead and assume the selected cache retention is sufficient. Actual tokenisation, latency, retry volume, locality and quality can change the ranking. The shortlist compares models before optional split routing and commitment.
+
+## Editor and report
+
+Next.js and TypeScript let the browser and a server route share one workload validator. React renders the form and results from the same data. An original CSS layout and inline SVG avoid a dashboard dependency. Tokenfold is the calculator's product name.
+
+The editor keeps numbers as strings so a half-typed number or blank field survives a reload. A versioned local storage entry holds the draft on that browser until it is replaced or cleared. If storage fails, editing continues in memory. The report and scenario controls are transient. Replacing the workloads restores the default scenario. Editing the current set preserves the active scenario. Drafts are intended for one tab at a time. If two tabs edit, the last save wins.
+
+The form converts fields on submission, validates each line and calculates in the browser. The chart follows the calculation order. An unaffordable quality requirement triggers a warning beside the total and on the affected line. Recommendations are estimates to evaluate against real prompts.

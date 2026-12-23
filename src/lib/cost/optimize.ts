@@ -8,7 +8,7 @@ export const defaultScenario = {
     hitPercent: 80, routePercent: 20, offPeak: false, committed: false,
 };
 export type Scenario = typeof defaultScenario;
-export const levers = ["model", "cache", "batch", "routing", "commitment"] as const;
+export const levers = ["model", "batch", "cache", "routing", "commitment"] as const;
 export type Savings = Record<typeof levers[number], number>;
 const minTier = { frontier: 3, balanced: 2, economy: 1 } as const;
 const perMillion = calculateTokenCost;
@@ -16,6 +16,13 @@ const perMillion = calculateTokenCost;
 // Changing traffic on a floating-point tie creates a misleading recommendation.
 function cheaper(a: number, b: number) {
     return b - a > 1e-12 * Math.max(a, b);
+}
+
+// Multiplying a safe count by 100 can lose a request before division.
+function portion(total: number, percent: number) {
+    if (!Number.isInteger(percent)) return Math.min(total, Math.floor(total * percent / 100));
+    const remainder = total % 100;
+    return (total - remainder) / 100 * percent + Math.floor(remainder * percent / 100);
 }
 
 function requestGroup(w: Workload, n: number, rates: TokenRates) {
@@ -27,7 +34,7 @@ function requestGroup(w: Workload, n: number, rates: TokenRates) {
 export function quote(w: Workload, model: ModelPricing, settings: Scenario, n = w.requestsPerMonth) {
     const { standard, batch, cache } = ratesFor(model, w.inputTokens, settings.offPeak);
     const list = requestGroup(w, n, standard);
-    const eligible = batch ? Math.floor(n * w.batchPercent / 100) : 0;
+    const eligible = batch ? portion(n, w.batchPercent) : 0;
     const batchSaving = batch && eligible
         ? requestGroup(w, eligible, standard) - requestGroup(w, eligible, batch) : 0;
     const block = model.provider === "Mistral" ? 64 : 1;
@@ -36,7 +43,7 @@ export function quote(w: Workload, model: ModelPricing, settings: Scenario, n = 
     function cacheSaving(count: number) {
         if (!cache || cache.minTokens === null || prefix < cache.minTokens || count < 2) return 0;
         // At least one initial write. The hit share is a scenario, not an observed cache metric.
-        const hits = Math.min(count - 1, Math.floor(count * settings.hitPercent / 100));
+        const hits = Math.min(count - 1, portion(count, settings.hitPercent));
         const regular = perMillion(count * prefix, standard.inputUsdPerMillion);
         const stored = perMillion(hits * prefix, cache.readUsdPerMillion)
             + perMillion((count - hits) * prefix, cache.writeUsdPerMillion);
@@ -73,7 +80,7 @@ function optimizeLine(base: BaselineLine, settings: Scenario) {
     const meetsQuality = chosen.tier >= floor;
     let afterRouting = chosen.cost;
     let route: ModelPricing | undefined;
-    const easy = Math.floor(w.requestsPerMonth * settings.routePercent / 100);
+    const easy = portion(w.requestsPerMonth, settings.routePercent);
 
     // Only simulate relaxing balanced for a separately verified easy subset.
     // Frontier is a hard floor. Economy already searches across all tiers.

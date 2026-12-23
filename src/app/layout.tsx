@@ -3,21 +3,10 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "LLM Cost Optimizer",
-  description:
-    "Estimate LLM API costs and explore potential savings.",
+    title: "Tokenfold · LLM cost optimizer by Meterline",
+    description: "Estimate monthly API spend and compare models, caching, batch processing and routing for your workloads.",
 };
 
-type RootLayoutProps = {
-  children: ReactNode;
-};
-
-export default function RootLayout({
-  children,
-}: RootLayoutProps) {
-  return (
-    <html lang="en">
-      <body>{children}</body>
-    </html>
-  );
+export default function RootLayout({ children }: { children: ReactNode }) {
+    return <html lang="en"><body>{children}</body></html>;
 }

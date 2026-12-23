@@ -66,6 +66,13 @@ describe("non-overlapping billing", () => {
         expect(line.cost).toBeCloseTo(2.864, 12);
     });
 
+    it("keeps a fully batchable safe-integer volume intact", () => {
+        const requestsPerMonth = 9_007_199_254_740_971;
+        const line = quote({ ...w, requestsPerMonth, inputTokens: 1, outputTokens: 0,
+            batchPercent: 100 }, sonnet, defaultScenario);
+        expect(line.batch).toBe(line.list / 2);
+    });
+
     it("excludes ineligible, cold or uneconomic cache scenarios", () => {
         expect(quote({ ...w, prefixPercent: 25 }, sonnet, defaultScenario).cache).toBe(0);
         expect(quote({ ...w, requestsPerMonth: 1 }, sonnet, defaultScenario).cache).toBe(0);
