@@ -32,7 +32,7 @@ export function Editor({ row, index, onEdit, onRemove, onCopy }: Props) {
         if (field === "provider") {
             next.modelId = pricingCatalogue.find(m => m.provider === value)?.modelId ?? "";
         }
-        onEdit({ values: next, inferred: inferred.filter(key =>
+        onEdit({ ...row, values: next, inferred: inferred.filter(key =>
             field !== key && !(field === "provider" && key === "modelId")) });
     }
     function caption(key: Field, label: string) {

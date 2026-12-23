@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore, useRef, useState, type FormEvent } from "react";
 import { Icon, Illustration, Logo } from "./art";
+import { Intake } from "./intake";
 import { Editor } from "./editor";
 import { Results } from "./results";
 import { defaultScenario, optimize, type Report } from "../lib/cost/optimize";
@@ -29,8 +30,10 @@ export default function HomePage() {
     const [edited, setRows] = useState<Draft[] | null>(null);
     const saved = edited ?? loadDraft(raw);
     const rows = saved ?? [blank()];
+    const needsReview = rows.some(row => row.generated);
     const storageWarning = raw === undefined ? "Storage is unavailable. Changes last only in this tab."
         : !saved ? "Couldn't restore a draft. You can still calculate in this tab." : "";
+    const [intakeVersion, resetIntake] = useState(0);
     const [notice, setNotice] = useState("");
     const [error, setError] = useState("");
     const [settings, setSettings] = useState(defaultScenario);
@@ -119,12 +122,17 @@ export default function HomePage() {
                         <button className="link" onClick={() => replace(examples(), "Two example workloads loaded. Adjust the numbers to match your usage.")}>
                             <Icon name="sample"/>Try an example</button>
                     </div>
+                    <Intake key={intakeVersion} onLoad={drafts => replace(drafts, "Review every field. Inferred values are estimates you can edit.")}/>
                     <p role="status" className={notice || storageWarning ? "notice" : "sr-only"}>{notice || storageWarning}</p>
                     <form onSubmit={submit}>
                         {rows.map((row, i) => <Editor key={i} index={i} row={row}
                             onEdit={item => change(rows.map((r, index) => i === index ? item : r))}
                             onCopy={rows.length < MAX_LINES ? () => change([...rows, row], "Workload duplicated.") : undefined}
                             onRemove={rows.length > 1 ? () => change(rows.filter((_, index) => index !== i), "Workload removed.") : undefined}/>)}
+                        {needsReview && <label className="review" key={JSON.stringify(rows)}>
+                            <input type="checkbox" required/>
+                            I reviewed the AI draft, including the inferred values.
+                        </label>}
                         {error && <p role="alert" className="error">{error}</p>}
                         <div className="actions">
                             <button type="button" className="secondary" disabled={rows.length >= MAX_LINES}
@@ -135,8 +143,10 @@ export default function HomePage() {
                     </form>
                 </section>
                 <div className="subfooter">
-                    <span><Icon name="lock"/>{storageWarning ? "Local draft unavailable" : "Workloads stay in this browser"}</span>
-                    <button onClick={() => replace([blank()], "Workloads cleared.")}>Reset form</button>
+                    <span><Icon name="lock"/>{storageWarning ? "Local draft unavailable" : "Manual entries stay in this browser"}</span>
+                    <button onClick={() => {
+                        if (replace([blank()], "Workloads cleared.")) resetIntake(v => v + 1);
+                    }}>Reset form</button>
                 </div>
             </>}
         </main>

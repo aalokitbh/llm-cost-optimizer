@@ -90,3 +90,8 @@ Hosted open-weight models on global serverless inference. The [chat table](https
 - Batch pricing is explicitly standard for models outside the discount list. None of these three receives a batch discount. The 24-hour completion window is a target.
 - Filling the cache adds no surcharge. The original input is still billable. Cache entries typically last about one hour, with earlier eviction possible. The provider says minimum prefix length and block size vary by model. Qwen has no published cached-input price, so all its input tokens incur the ordinary rate.
 - The listed total context windows are 1,048,576 for Kimi, 1,048,575 for GLM and 262,144 for Qwen. The provider table gives no separate maximum output per model.
+
+## Google Gemini for intake only
+
+- `gemini-3.1-flash-lite` input $0.25 / output $1.50 per 1M text tokens, including thinking in output — [standard paid pricing](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite) — checked 2026-12-23
+- [Model limits](https://aistudio.google.com/docs/models/gemini-3.1-flash-lite) are 1,048,576 input tokens and 65,536 output tokens, checked 2026-12-23. The route requests one candidate, at most 2,048 output tokens and no tools. The ceiling calculation deliberately uses the full published limits. No cache, batch or free-tier discount is credited.

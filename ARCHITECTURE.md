@@ -29,3 +29,33 @@ Next.js and TypeScript let the browser and a server route share one workload val
 The editor keeps numbers as strings so a half-typed number or blank field survives a reload. A versioned local storage entry holds the draft on that browser until it is replaced or cleared. If storage fails, editing continues in memory. The report and scenario controls are transient. Replacing the workloads restores the default scenario. Editing the current set preserves the active scenario. Drafts are intended for one tab at a time. If two tabs edit, the last save wins.
 
 The form converts fields on submission, validates each line and calculates in the browser. The chart follows the calculation order. An unaffordable quality requirement triggers a warning beside the total and on the affected line. Recommendations are estimates to evaluate against real prompts.
+
+## Plain-English intake
+
+```mermaid
+flowchart TD
+    A[Optional description] --> B[Next.js intake route]
+    B --> C{PostgreSQL reservation}
+    C -->|Granted| D[Gemini structured output]
+    C -->|Unavailable or denied| F[Manual editor]
+    D --> E{Schema and catalogue checks}
+    E -->|Valid| G[Editable draft and user review]
+    E -->|Failed or timed out| F
+    F --> H[Validated workload lines]
+    G --> H
+    H --> I[Deterministic comparison in browser]
+    J[Versioned rates and task tiers] --> I
+    I --> K[Savings report]
+```
+
+A Next.js route keeps credentials on the server and shares the domain validator with the editor. Only the optional description is submitted for extraction. It is never added to the saved draft. A generated draft keeps a review flag across reloads. Editing a value clears its inference label and resets the confirmation. The server cannot establish whether a plausible value matches the user's intent.
+
+Requests are limited to 2,000 UTF-16 code units and 12 KiB of JSON. Time limits are 5 seconds for upload, 3 for reservation and 10 for inference, with no retries. Only Vercel's single client IP header is accepted in production. Local development shares one identity. The route sends a keyed digest of the address to a Supabase function. The function serializes admissions under a transaction lock, uses database time and retains a slot even for a failed call. A missing configuration, unavailable budget store or rejected reservation leaves manual calculation available.
+
+The chosen limit is three calls per address per ten minutes and twelve calls globally in a rolling 24 hours plus one minute. At the documented model limits that admits at most $4.325376 of standard text usage under the assumptions in [PROMPTS.md](PROMPTS.md). This requires a dedicated key, one shared durable database, stable provider pricing and a trusted edge. Operators must recheck those conditions before enabling paid traffic.
+
+## At 10,000 reports a day
+
+Manual calculations stay in the browser. Serve the rate snapshot as a cacheable, versioned asset. Keep comparison logic shared so a future save endpoint can revalidate and recompute from inputs. Store a snapshot identifier with each report and separate public usage data from private leads. Queue email delivery using an idempotency key. Count failures and reservation denials without logging prompts or raw addresses.
+
+Twelve AI requests cannot cover that volume. Keep the manual path available. Measure extraction demand and validated token ceilings before considering smaller per-request reservations. Reserve the worst case atomically, reconcile confirmed usage only and preserve the hard global budget. Higher throughput alone cannot justify higher spend.
