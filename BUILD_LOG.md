@@ -43,11 +43,11 @@ the baseline cost calculator.
 
 **Hours worked:** Pending personal time log. Automated execution time is excluded.
 
-**Shipped today:** Expanded the catalogue, built the monthly baseline and optimization engine, and added the Tokenfold editor and results dashboard. Added an optional AI intake route with editable suggestions, a required review step and a manual fallback. Browser checks covered unconfigured intake and a separate synthetic success response. No live AI call was made.
+**Shipped today:** Expanded the catalogue, built the monthly baseline and optimization engine, and added the Tokenfold editor and results dashboard. Added an optional AI intake route with editable suggestions, a required review step and a manual fallback. Browser checks covered unconfigured intake and a separate synthetic success response. Later live tests exposed an intake failure tracked in #17.
 
 **Learned:** A higher list price can still yield a lower bill after eligible discounts. Comparing only list prices hid a valid candidate in an early implementation. A regression test now checks this case.
 
-**Stuck on:** Live AI verification needs credentials. Local PostgreSQL initialization was blocked by the development sandbox, so the isolated reservation tests were added to CI. While GitHub access was being established, the first two changes were developed against locally drafted criteria. Issues #9 and #10 were published after their branches were pushed. The remaining issues were posted before their respective pull requests.
+**Stuck on:** The configured intake returned HTTP 502. Investigation found provider HTTP 400 errors and a separate HTTP 503. One live test with a simpler schema and extended diagnostic timeouts then succeeded. The Next.js route then returned HTTP 200 in 3.29 seconds with normal timeouts. See [the investigation](PROMPTS.md#december-23-investigation-of-issue-17). Local PostgreSQL initialization was blocked by the development sandbox, so the isolated reservation tests were added to CI. While GitHub access was being established, the first two changes were developed against locally drafted criteria. Issues #9 and #10 were published after their branches were pushed. The remaining issues were posted before their respective pull requests.
 
 **Tomorrow:** Work on report storage, privacy, lead capture, email and shareable links. Confirm the service configuration needed for live tests.
 
