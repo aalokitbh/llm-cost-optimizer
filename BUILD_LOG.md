@@ -57,3 +57,17 @@ the baseline cost calculator.
 - Model switching, eligible batching and cache reuse precede split routing. The optional 20% Meterline discount applies once to the remaining cost. The assumed ability to stack it must be checked against any real contract.
 - The DeepSeek API evidence supports two distinct current model IDs. Counting an alias as a third tier would duplicate a model. This remains a coverage exception. Where prefix minimums could not be verified, the estimate omits a cache discount.
 - Ten workload lines bound the review screen and extraction size. The user can always enter them manually. Intake reserves against maximum token rates to limit exposure even under concurrent requests.
+
+## December 24, 2026 · M4 · #19 and #20
+
+**Hours worked:** Pending personal time log.
+
+**Reflections:** Pending.
+
+**Implemented** public snapshot creation after disclosure, report pages and savings cards, optional private lead capture, and backend Resend submission. Read both GitHub issues and started from fast-forwarded main at 29aea4a. Added one separate reports migration. The database reserves a unique report and address pair before the provider call. A failed or uncertain attempt still consumes that reservation to prevent repeated sends.
+
+**Verified locally** with Node 22.17.0 and Postgres.app 18.6. The disposable socket-only cluster passed intake and report checks, including role denials, 24 concurrent snapshot requests after two prior saves, and ten concurrent attempts for the same report and recipient. One lead was saved. The sandbox initially denied shared memory and Turbopack worker ports. Reran with local permissions and set aside the generated Turbopack cache. The final npm run check passed lint, type checking, 93 tests including mocked delivery, and the production build.
+
+**Crawler check** used the production server with temporary in-memory Supabase responses and synthetic Anthropic workloads at 1,000 and 4,000 requests. The first image stream failed. Combined the annual caption into one text child, rebuilt and repeated the HTTP checks. Twitterbot HTML contained the trusted image URL, Open Graph and large Twitter card tags. Monthly estimates of $4.74 and $18.96 produced different 1200 × 630 PNGs (29,172 and 32,798 bytes). An unknown UUID returned 404 with the missing report message.
+
+**Pending** hosted migration and integration, authorized inbox verification, and deployment. No hosted SQL, Gemini request or actual email was used for M4.
