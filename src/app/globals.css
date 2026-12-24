@@ -136,7 +136,7 @@ nav button:hover, .link:hover { color: var(--indigo); }
     font-weight: 650;
 }
 input, select, textarea { accent-color: var(--violet); font-variant-numeric: tabular-nums; }
-input[type=text], select, textarea {
+input:is([type=text], [type=email]), select, textarea {
     width: 100%;
     display: block;
     margin-top: 0.375rem;
@@ -159,12 +159,12 @@ select {
 }
 textarea { resize: vertical; }
 input::placeholder, textarea::placeholder { color: #74748b; }
-input[type=text]:focus, select:focus, textarea:focus {
+input:is([type=text], [type=email]):focus, select:focus, textarea:focus {
     border-color: var(--violet);
     outline: 3px solid #e5dfff;
     outline-offset: 0;
 }
-input[type=text]:user-invalid { border-color: #bc344a; }
+input:is([type=text], [type=email]):user-invalid { border-color: #bc344a; }
 input[type=range] { width: 100%; display: block; margin: 0.125rem 0; height: 1.75rem; }
 .split { gap: 0.25rem; }
 .split b { color: var(--violet); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
@@ -293,7 +293,7 @@ td small { display: block; }
     .fields { grid-template-columns: minmax(0, 1fr); gap: 0.875rem; }
     .editor { padding-block: 0.75rem 1.25rem; }
     .editor-title { margin-bottom: 0.625rem; }
-    input[type=text], textarea, select { font-size: 1rem; }
+    input:is([type=text], [type=email]), textarea, select { font-size: 1rem; }
     .slider { margin-top: 0.25rem; }
     .actions, .report-heading { align-items: stretch; flex-direction: column; gap: 0.75rem; }
     .report-heading { margin: 1.5rem 0 1rem; }
@@ -358,3 +358,8 @@ td small { display: block; }
     .intake-actions { align-items: stretch; flex-direction: column; gap: 0.75rem; }
     .intake .split { flex-wrap: wrap; }
 }
+
+.delivery .fields { margin-block: 1rem; }
+.delivery .fields label { display: block; margin: 0; }
+.delivery .fields select { width: 100%; margin-top: 0.375rem; min-height: 2.75rem; }
+.delivery button { margin-top: 0.75rem; }
