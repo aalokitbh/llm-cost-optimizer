@@ -53,7 +53,7 @@ export async function rpc(name: string, args: object): Promise<unknown> {
     if (!SUPABASE_URL || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(SUPABASE_URL) ||
         !SUPABASE_SECRET_KEY?.startsWith("sb_secret_")) throw new Error("Unavailable");
     const result = await fetch(new URL("/rest/v1/rpc/" + name, SUPABASE_URL), {
-        method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4000),
+        method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000),
         headers: { "Content-Type": "application/json", apikey: SUPABASE_SECRET_KEY },
         body: JSON.stringify(args),
     });

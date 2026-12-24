@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { POST as save } from "../../app/api/reports/route";
 import { POST as email } from "../../app/api/reports/email/route";
 import PublicReport, { generateMetadata } from "../../app/reports/[id]/page";
 import { defaultScenario } from "../cost/optimize";
 import { postReport } from "./client";
-import { snapshot } from "./server";
+import { readReport, snapshot } from "./server";
 import { offers } from "./shared";
 
 const id = "dd79baaa-0a29-4367-a872-a50df7586087";
@@ -179,4 +179,81 @@ it.each(["accepted", "failed", "sender_unavailable"])("reports %s without exposi
         expect(options.body).not.toContain(contact.company);
         expect(options.headers["Idempotency-Key"]).toHaveLength(64);
     }
+});
+
+describe("report deadlines", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        // Node's native AbortSignal.timeout runs independently of Vitest's fake clock.
+        vi.spyOn(AbortSignal, "timeout").mockImplementation(ms => {
+            const controller = new AbortController();
+            setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), ms);
+            return controller.signal;
+        });
+    });
+    afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+    function delayed(ms: number, body: unknown) {
+        return (_url: URL | string, { signal }: { signal: AbortSignal }) => new Promise<Response>((resolve, reject) => {
+            const timer = setTimeout(() => resolve(Response.json(body)), ms);
+            signal.addEventListener("abort", () => {
+                clearTimeout(timer);
+                reject(signal.reason);
+            }, { once: true });
+        });
+    }
+
+    it("allows observed Supabase latency for creation and public previews", async () => {
+        const report = snapshot(input);
+        mock.mockImplementationOnce(delayed(5_500, id)).mockImplementationOnce(delayed(9_400, report));
+        const created = save(post(input));
+        await vi.advanceTimersByTimeAsync(5_500);
+        expect((await created).status).toBe(201);
+        const preview = readReport(id);
+        await vi.advanceTimersByTimeAsync(9_400);
+        expect(await preview).toEqual(report);
+        expect(vi.mocked(AbortSignal.timeout).mock.calls).toEqual([[15_000], [15_000]]);
+    });
+
+    it("bounds each email RPC separately and keeps the sender deadline", async () => {
+        const token = await creatorToken();
+        vi.mocked(AbortSignal.timeout).mockClear();
+        mock.mockImplementationOnce(delayed(14_900, snapshot(input)))
+            .mockImplementationOnce(delayed(14_900, "saved"))
+            .mockImplementationOnce(delayed(4_900, { id: "message" }));
+        const result = email(post(contact, token));
+        await vi.advanceTimersByTimeAsync(34_700);
+        expect((await result).status).toBe(202);
+        expect(vi.mocked(AbortSignal.timeout).mock.calls).toEqual([[15_000], [15_000], [5_000]]);
+    });
+
+    it.each(["save_report", "request_report"])("does not retry %s or send after its timeout", async name => {
+        const token = await creatorToken();
+        if (name === "request_report") mock.mockResolvedValueOnce(Response.json(snapshot(input)));
+        mock.mockImplementationOnce(delayed(15_001, name === "save_report" ? id : "saved"));
+        const result = name === "save_report" ? save(post(input)) : email(post(contact, token));
+        await vi.advanceTimersByTimeAsync(15_001);
+        const response = await result;
+        expect(response.status).toBe(503);
+        expect(await response.json()).toEqual({ state: "unavailable" });
+        expect(mock).toHaveBeenCalledTimes(name === "save_report" ? 1 : 2);
+    });
+
+    it("gives the browser time for upload, sequential work and transport, with no retry", async () => {
+        mock.mockImplementationOnce(delayed(24_900, { state: "created" }))
+            .mockImplementationOnce(delayed(44_900, { state: "accepted" }))
+            .mockImplementationOnce(delayed(45_100, { state: "accepted" }));
+        const create = postReport({ path: "", payload: input });
+        await vi.advanceTimersByTimeAsync(24_900);
+        expect((await create).state).toBe("created");
+        const request = { path: "/email", payload: contact, emailToken: "mock" } as const;
+        const send = postReport(request);
+        await vi.advanceTimersByTimeAsync(44_900);
+        expect((await send).state).toBe("accepted");
+        const stalled = postReport(request);
+        await vi.advanceTimersByTimeAsync(45_100);
+        expect((await stalled).state).toBe("unavailable");
+        expect(vi.mocked(AbortSignal.timeout).mock.calls).toEqual([[25_000], [45_000], [45_000]]);
+        expect(mock).toHaveBeenCalledTimes(3);
+    });
 });
