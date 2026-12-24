@@ -39,7 +39,7 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-      - name: Verify PostgreSQL reservation limits and concurrent requests
+      - name: Verify isolated PostgreSQL intake, report and delivery limits
         run: python3 scripts/verify-intake-postgres.py supabase/intake.sql
 
       - name: Build application

@@ -57,3 +57,15 @@ the baseline cost calculator.
 - Model switching, eligible batching and cache reuse precede split routing. The optional 20% Meterline discount applies once to the remaining cost. The assumed ability to stack it must be checked against any real contract.
 - The DeepSeek API evidence supports two distinct current model IDs. Counting an alias as a third tier would duplicate a model. This remains a coverage exception. Where prefix minimums could not be verified, the estimate omits a cache discount.
 - Ten workload lines bound the review screen and extraction size. The user can always enter them manually. Intake reserves against maximum token rates to limit exposure even under concurrent requests.
+
+## Day 4 — 2026-12-24
+
+**Hours worked:** Pending personal time log.
+
+**Shipped today:** Implemented public report snapshots, savings cards, optional private lead capture and backend email requests for #19 and #20. The paired assistant successfully applied the reports migration to hosted Supabase, stored a synthetic lead, confirmed duplicate prevention and verified that the public snapshot excluded private contact data. For PR #21, added creator-only email authorization and longer report deadlines. Local lint, type checks, all 103 tests and the production build passed. [Verification notes](TESTS.md#report-sharing-and-email) distinguish the local simulations from the hosted checks.
+
+**Learned:** Pending personal reflection.
+
+**Stuck on:** The paired assistant observed hosted Supabase response times of 5.5–9.4 seconds. The four-second cutoff caused report creation failures and unavailable public previews. Raised the deadline to 15 seconds per report RPC and verified the change locally with simulated delays. Database writes have no automatic retry.
+
+**Tomorrow:** Recheck the updated deadlines and creator authorization against the existing hosted setup. Inbox delivery remains pending an authorized sender and recipient.

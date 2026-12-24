@@ -11,6 +11,7 @@ import subprocess as sp
 import collections
 import time
 import sys
+from report_checks import verify_reports
 
 if not __debug__:
     raise SystemExit("Run with assertions enabled")
@@ -54,6 +55,7 @@ with TemporaryDirectory(prefix="intake-test-", dir="/tmp") as folder:
         assert os.path.samefile(sql("show data_directory"), data)
         sql("create role service_role nologin bypassrls; create role anon nologin; create role authenticated nologin;")
         run([*cli, "-f", migration])
+        verify_reports(sql)
         table = "intake_private.reservations"
 
         def count():

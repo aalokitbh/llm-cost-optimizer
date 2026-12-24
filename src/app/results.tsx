@@ -1,3 +1,5 @@
+import { Share } from "./share";
+import { usd } from "../lib/reports/shared";
 import { levers, type Report, type Scenario } from "../lib/cost/optimize";
 import { taskNames } from "./editor";
 import { Icon } from "./art";
@@ -5,11 +7,6 @@ import { Icon } from "./art";
 const names = { model: "Model choice", cache: "Prompt caching", batch: "Batch processing",
     routing: "Easy requests", commitment: "Commitment" };
 const tierNames = ["", "Budget", "Balanced", "Frontier"];
-function usd(n: number) {
-    if (n !== 0 && Math.abs(n) < 0.005) return n < 0 ? "−<$0.01" : "<$0.01";
-    return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
-}
-
 function reason(line: Report["lines"][number]) {
     const { chosen, model, route, savings, routedRequests } = line;
     if (!line.meetsQuality) {
@@ -110,6 +107,7 @@ export function Results({ report, settings, onChange }: Props) {
                 </div>)}
             </details>
         </section>)}
+        <Share key={JSON.stringify(settings)} report={report} settings={settings}/>
         <details className="panel card methodology">
             <summary>How to interpret this report</summary>
             <p>The baseline assumes standard, uncached requests. The calculator compares models within your quality floor, prices eligible batches, then credits only the remaining cache savings. Unknown eligibility receives no discount.</p>
