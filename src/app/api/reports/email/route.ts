@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { fields, handle, Invalid, readReport, reply, reportUrl, rpc, validId } from "../../../../lib/reports/server";
+import { canEmail, fields, handle, Invalid, readReport, reply, reportUrl, rpc, validId } from "../../../../lib/reports/server";
 import { bands, offers } from "../../../../lib/reports/shared";
 
 function clean(value: unknown, max: number) {
@@ -8,11 +8,10 @@ function clean(value: unknown, max: number) {
     return value.trim();
 }
 
-function contactDetails(input: unknown) {
-    const data = fields(input, ["id", "email", "company", "role", "spend", "call", "alert"]);
+function contactDetails(data: Record<string, unknown>) {
     const email = clean(data.email, 254).toLowerCase();
     const [local, domain, extra] = email.split("@");
-    if (!validId(data.id) || extra !== undefined || !domain || !local || local.length > 64 ||
+    if (extra !== undefined || !domain || !local || local.length > 64 ||
         !/^[a-z0-9_+%-]+(?:\.[a-z0-9_+%-]+)*$/.test(local) ||
         !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,63}$/.test(domain))
         throw new Invalid();
@@ -20,8 +19,7 @@ function contactDetails(input: unknown) {
     const { call = false, alert = false } = data;
     if ((spend && !bands.includes(spend)) || typeof call !== "boolean" || typeof alert !== "boolean")
         throw new Invalid();
-    return { id: data.id, contact: { email, company: clean(data.company, 100),
-        role: clean(data.role, 80), spend, call, alert } };
+    return { email, company: clean(data.company, 100), role: clean(data.role, 80), spend, call, alert };
 }
 
 async function deliver(id: string, email: string) {
@@ -45,7 +43,11 @@ async function deliver(id: string, email: string) {
 
 export function POST(request: Request) {
     return handle(request, async (input, tag) => {
-        const { id, contact } = contactDetails(input);
+        const data = fields(input, ["id", "email", "company", "role", "spend", "call", "alert"]);
+        const { id } = data;
+        if (!validId(id)) throw new Invalid();
+        if (!canEmail(request, id)) return reply("forbidden", 403);
+        const contact = contactDetails(data);
         const report = await readReport(id);
         if (!report) return reply("missing", 404);
         const eligible = offers(report.saved, report.monthlyUsd);

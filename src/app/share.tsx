@@ -1,35 +1,28 @@
+import { postReport } from "../lib/reports/client";
 import { bands, offers } from "../lib/reports/shared";
 import { useState } from "react";
 import type { Report, Scenario } from "../lib/cost/optimize";
 
-async function post(path: string, payload: object) {
-    try {
-        const response = await fetch("/api/reports" + path, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload), signal: AbortSignal.timeout(20000),
-        });
-        return await response.json() as { state: string; url?: string };
-    } catch { return { state: "unavailable" }; }
-}
-
 export function Share({ report, settings }: { report: Report; settings: Scenario }) {
-    const [url, setUrl] = useState("");
+    const [saved, setSaved] = useState<{ url: string; emailToken?: string }>();
+    const url = saved?.url;
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
 
     async function create() {
         setBusy(true);
-        const result = await post("", { lines: report.lines.map(line => line.workload), settings });
+        const result = await postReport({ path: "", payload: { lines: report.lines.map(line => line.workload), settings } });
         setBusy(false);
         if (result.state === "created" && result.url) {
-            setUrl(result.url);
-            setMessage("Public snapshot saved.");
+            setSaved({ url: result.url, emailToken: result.emailToken });
+            setMessage(result.emailToken ? "Public snapshot saved." : "Public snapshot saved. Email is unavailable.");
         } else setMessage(result.state === "limit" ? "Sharing limit reached. Try again in an hour."
             : result.state === "invalid" ? "Check your workloads and scenario."
             : "Sharing unavailable. Your calculation is still here.");
     }
 
     async function copy() {
+        if (!url) return;
         try {
             await navigator.clipboard.writeText(url);
             setMessage("Link copied.");
@@ -47,7 +40,7 @@ export function Share({ report, settings }: { report: Report; settings: Scenario
             <button className="secondary mt-3" onClick={copy}>Copy link</button>
         </>}
         <p role="status">{message}</p>
-        {url && <Delivery id={url.split("/").at(-1)!} report={report}/>}
+        {saved?.emailToken && <Delivery id={saved.url.split("/").at(-1)!} emailToken={saved.emailToken} report={report}/>}
     </section>;
 }
 
@@ -58,11 +51,12 @@ const notices: Record<string, string> = {
     duplicate: "Already requested for this address. No second email sent.",
     limit: "Request limit reached. Try again in an hour.",
     invalid: "Check your email address and optional details.",
+    forbidden: "Email access is unavailable for this snapshot. You can still copy the public link.",
     missing: "Report not found. Create a new snapshot.",
     unavailable: "Couldn’t confirm saving or sending. Copy the link above.",
 };
 
-function Delivery({ id, report }: { id: string; report: Report }) {
+function Delivery({ id, emailToken, report }: { id: string; emailToken: string; report: Report }) {
     const [state, setState] = useState("");
     const eligible = offers(report.saved, report.monthlyUsd);
     return <details>
@@ -72,8 +66,9 @@ function Delivery({ id, report }: { id: string; report: Report }) {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
             setState("busy");
-            const result = await post("/email", { id, ...Object.fromEntries(data),
-                alert: data.has("alert"), call: data.has("call") });
+            const result = await postReport({ path: "/email", emailToken, payload: {
+                id, ...Object.fromEntries(data), alert: data.has("alert"), call: data.has("call"),
+            } });
             setState(result.state);
         }}>
             <div className="fields">

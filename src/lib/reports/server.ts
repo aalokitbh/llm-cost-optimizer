@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { optimize, defaultScenario } from "../cost/optimize";
 import { identity, readJson } from "../request";
 
@@ -70,8 +70,31 @@ export async function readReport(id: string) {
     return data;
 }
 
-export function reply(state: string, status = 200, url?: string) {
-    return Response.json({ state, url }, { status, headers: { "Cache-Control": "no-store" } });
+function reportSecret() {
+    const secret = process.env.REPORT_IP_SECRET;
+    if (!secret || secret.length < 32) throw new Error("Reports unavailable");
+    return secret;
+}
+
+// Separate the signed message from IP tags, which use the same server secret.
+function emailToken(id: string) {
+    return createHmac("sha256", reportSecret()).update("tokenfold:report-email:v1:" + id).digest("base64url");
+}
+
+export function canEmail(request: Request, id: string) {
+    const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get("authorization") ?? "")?.[1];
+    return !!token && timingSafeEqual(Buffer.from(token), Buffer.from(emailToken(id)));
+}
+
+const headers = { "Cache-Control": "private, no-store" };
+
+export function createdReport(id: string) {
+    return Response.json({ state: "created", url: reportUrl(id), emailToken: emailToken(id) },
+        { status: 201, headers });
+}
+
+export function reply(state: string, status = 200) {
+    return Response.json({ state }, { status, headers });
 }
 
 export async function handle(request: Request, action: (input: unknown, tag: string) => Promise<Response>) {
@@ -85,9 +108,8 @@ export async function handle(request: Request, action: (input: unknown, tag: str
     try {
         origin();
         const ip = identity(request);
-        const secret = process.env.REPORT_IP_SECRET;
-        if (!ip || !secret || secret.length < 32) return reply("unavailable", 503);
-        return await action(input, createHmac("sha256", secret).update(ip).digest("hex"));
+        if (!ip) return reply("unavailable", 503);
+        return await action(input, createHmac("sha256", reportSecret()).update(ip).digest("hex"));
     } catch (e) {
         return e instanceof Invalid ? reply("invalid", 400) : reply("unavailable", 503);
     }

@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
 import { POST as save } from "../../app/api/reports/route";
 import { POST as email } from "../../app/api/reports/email/route";
+import PublicReport, { generateMetadata } from "../../app/reports/[id]/page";
 import { defaultScenario } from "../cost/optimize";
+import { postReport } from "./client";
 import { snapshot } from "./server";
 import { offers } from "./shared";
 
@@ -12,9 +15,10 @@ const input = { settings: defaultScenario, lines: [{
     quality: "balanced", task: "chat",
 }] };
 const contact = { id, email: "Test@example.org", company: "Private Co" };
-const post = (body: unknown) => new Request("https://untrusted.example", {
+const post = (body: unknown, token?: string) => new Request("https://untrusted.example", {
     method: "POST", body: JSON.stringify(body),
-    headers: { "content-type": "application/json", "x-vercel-forwarded-for": "192.0.2.1" },
+    headers: { "content-type": "application/json", "x-vercel-forwarded-for": "192.0.2.1",
+        ...(token === undefined ? {} : { authorization: "Bearer " + token }) },
 });
 const mock = vi.fn();
 beforeEach(() => {
@@ -27,10 +31,25 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
+async function creatorToken() {
+    mock.mockResolvedValueOnce(Response.json(id));
+    const created = await save(post(input));
+    const { emailToken } = await created.json();
+    expect(typeof emailToken).toBe("string");
+    mock.mockClear(); // Count subsequent email calls separately from creation.
+    return emailToken as string;
+}
+
 it("reprices valid lines and publishes only snapshot fields", async () => {
     mock.mockResolvedValueOnce(Response.json(id));
     const result = await save(post(input));
-    expect(await result.json()).toEqual({ state: "created", url: "https://trusted.example/reports/" + id });
+    expect(result.status).toBe(201);
+    expect(result.headers.get("cache-control")).toContain("no-store");
+    expect(result.headers.has("set-cookie")).toBe(false);
+    const created = await result.json();
+    expect(created).toEqual({ state: "created", url: "https://trusted.example/reports/" + id,
+        emailToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) });
+    expect(mock.mock.calls[0][1].body).not.toContain(created.emailToken);
     const { payload, tag } = JSON.parse(mock.mock.calls[0][1].body);
     expect(tag).toMatch(/^[a-f0-9]{64}$/);
     expect(payload.monthlyUsd).toBeGreaterThan(0);
@@ -41,14 +60,83 @@ it("reprices valid lines and publishes only snapshot fields", async () => {
     ].sort());
 });
 
+it("denies missing, malformed, forged and report-mismatched tokens before any lookup", async () => {
+    const token = await creatorToken();
+    const forged = (token[0] === "a" ? "b" : "a") + token.slice(1);
+    for (const request of [
+        post(contact), post(contact, "invalid"), post(contact, forged),
+        post({ ...contact, id: "7b00c000-0b0a-44d4-b69c-d6c049f05f92" }, token),
+        post({ ...contact, email: "invalid" }),
+    ]) {
+        const response = await email(request);
+        expect(response.status).toBe(403);
+        expect(await response.json()).toEqual({ state: "forbidden" });
+    }
+    expect(mock).not.toHaveBeenCalled();
+});
+
+it("rejects signatures from another server secret", async () => {
+    const token = await creatorToken();
+    vi.stubEnv("REPORT_IP_SECRET", "b".repeat(32));
+    expect((await email(post(contact, token))).status).toBe(403);
+    expect(mock).not.toHaveBeenCalled();
+});
+
+it("keeps email authorization out of the public page and social metadata", async () => {
+    const token = await creatorToken();
+    const props = { params: Promise.resolve({ id }) };
+    mock.mockImplementation(async () => Response.json(snapshot(input)));
+    const html = renderToStaticMarkup(await PublicReport(props));
+    const metadata = JSON.stringify(await generateMetadata(props));
+    expect(html).toContain("Shared savings estimate");
+    expect(metadata).toContain("https://trusted.example/reports/" + id + "/image");
+    for (const output of [html, metadata]) {
+        expect(output).not.toContain(token);
+        expect(output).not.toContain("emailToken");
+    }
+});
+
+it("keeps the email token in the authorization header of the email POST only", async () => {
+    const token = await creatorToken();
+    mock.mockResolvedValueOnce(Response.json({ state: "created", emailToken: token }))
+        .mockResolvedValueOnce(Response.json({ state: "accepted" }));
+    const created = await postReport({ path: "", payload: input });
+    await postReport({ path: "/email", payload: contact, emailToken: created.emailToken! });
+    expect(mock.mock.calls[0][1].headers.has("authorization")).toBe(false);
+    const [url, options] = mock.mock.calls[1];
+    expect(url).toBe("/api/reports/email");
+    expect(options.headers.get("authorization")).toBe("Bearer " + token);
+    expect(JSON.parse(options.body)).toEqual(contact);
+    expect(options.redirect).toBe("error");
+});
+
+it("allows the creator to request delivery once without forwarding the signature", async () => {
+    const token = await creatorToken();
+    mock.mockResolvedValueOnce(Response.json(snapshot(input))).mockResolvedValueOnce(Response.json("saved"))
+        .mockResolvedValueOnce(Response.json({ id: "message" }))
+        .mockResolvedValueOnce(Response.json(snapshot(input))).mockResolvedValueOnce(Response.json("duplicate"));
+    const first = await email(post(contact, token));
+    const second = await email(post(contact, token));
+    expect(first.status).toBe(202);
+    expect(await first.json()).toEqual({ state: "accepted" });
+    expect(second.status).toBe(409);
+    expect(await second.json()).toEqual({ state: "duplicate" });
+    expect(mock.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+        "/rest/v1/rpc/read_report", "/rest/v1/rpc/request_report", "/emails",
+        "/rest/v1/rpc/read_report", "/rest/v1/rpc/request_report",
+    ]);
+    expect(JSON.stringify(mock.mock.calls)).not.toContain(token);
+});
+
 it("rejects forged, malformed and oversized inputs before storage", async () => {
+    const token = await creatorToken();
     for (const bad of [{ ...input, saved: 200 }, { ...input, settings: {} },
         { ...input, settings: { ...defaultScenario, routePercent: 100 } },
         { ...input, lines: [{ ...input.lines[0], prompt: "secret" }] }])
         expect((await save(post(bad))).status).toBe(400);
     for (const bad of [{ email: "bad" }, { role: "a".repeat(81) }, { call: "yes" },
         { email: "a@b.co\nCc:x@y.co" }, { spend: "anything" }, { id: "../" }])
-        expect((await email(post({ ...contact, ...bad }))).status).toBe(400);
+        expect((await email(post({ ...contact, ...bad }, token))).status).toBe(400);
     expect((await email(post("a".repeat(8193)))).status).toBe(413);
     vi.stubEnv("APP_URL", "http://unsafe.example");
     expect((await save(post(input))).status).toBe(503);
@@ -56,29 +144,32 @@ it("rejects forged, malformed and oversized inputs before storage", async () => 
 });
 
 it("restricts opt-ins using stored savings", async () => {
+    const token = await creatorToken();
     expect(offers(1000, 2000).call).toBe(false);
     expect(offers(1001, 2000).call).toBe(true);
     expect(offers(50, 100).alert).toBe(false);
     expect(offers(49, 100).alert).toBe(true);
     expect(offers(50, 1000).alert).toBe(true);
     mock.mockResolvedValueOnce(Response.json(snapshot(input)));
-    expect((await email(post({ ...contact, call: true }))).status).toBe(400);
+    expect((await email(post({ ...contact, call: true }, token))).status).toBe(400);
     expect(mock).toHaveBeenCalledTimes(1);
 });
 
 it.each(["limit", "duplicate", "unexpected", "outage"])("blocks delivery on %s", async reason => {
+    const token = await creatorToken();
     mock.mockResolvedValueOnce(Response.json(snapshot(input)))
         .mockResolvedValueOnce(Response.json(reason, { status: reason === "outage" ? 500 : 200 }));
-    const response = await email(post(contact));
+    const response = await email(post(contact, token));
     expect(response.status).toBe(reason === "limit" ? 429 : reason === "duplicate" ? 409 : 503);
     expect(mock).toHaveBeenCalledTimes(2);
 });
 
 it.each(["accepted", "failed", "sender_unavailable"])("reports %s without exposing contacts", async state => {
+    const token = await creatorToken();
     mock.mockResolvedValueOnce(Response.json(snapshot(input))).mockResolvedValueOnce(Response.json("saved"))
         .mockResolvedValueOnce(Response.json({ id: "message" }, { status: state === "failed" ? 500 : 200 }));
     if (state === "sender_unavailable") vi.stubEnv("RESEND_API_KEY", "");
-    const result = await email(post(contact));
+    const result = await email(post(contact, token));
     expect(await result.json()).toEqual({ state });
     if (state === "sender_unavailable") expect(mock).toHaveBeenCalledTimes(2);
     else {
