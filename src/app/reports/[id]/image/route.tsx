@@ -13,7 +13,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
             <div>Tokenfold / LLM cost estimate</div>
             <div style={{ color: "#aaffe1", fontSize: Math.min(140, 1550 / amount.length) }}>{amount}</div>
             <div>Estimated savings per month</div>
-            <div style={{ fontSize: 28 }}>Annual estimate · {usd(report.annualSaved)}</div>
+            <div style={{ fontSize: 28 }}>{"Annual estimate · " + usd(report.annualSaved)}</div>
         </div>, { width: 1200, height: 630 });
     } catch { return new Response(null, { status: 503 }); }
 }

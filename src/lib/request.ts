@@ -38,4 +38,3 @@ export function identity(request: Request): string | null {
     }
     return process.env.NODE_ENV === "development" ? "local-development" : null;
 }
-
