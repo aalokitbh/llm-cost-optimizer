@@ -37,3 +37,10 @@ Run `python3 scripts/verify-intake-postgres.py supabase/intake.sql` separately a
 
 - The live Next.js endpoint on localhost:3000 returned HTTP 200 in 3.29 seconds with the normal deadlines. See [PROMPTS.md](PROMPTS.md#december-23-investigation-of-issue-17) for the returned values and inference flags.
 - `npm run check` passed lint, type checking and all 83 tests. Turbopack failed to bind a local port while processing CSS in the development sandbox. The separate production build with `npm run build -- --webpack` passed.
+
+## Report sharing and email
+
+- `npm test` exercises both POST routes with fake configuration and mocked fetch. Cases include forged totals, extra workload fields, invalid scenarios, oversized bodies, untrusted URLs, offer boundaries, storage failures, duplicate and quota outcomes, missing sender, provider rejection and acceptance.
+- The isolated PostgreSQL command above also applies `supabase/reports.sql`. It tests table and RPC permissions, RLS, distinct snapshots, a read after lead capture, concurrent IP and recipient limits, and duplicate suppression after quota expiry.
+- For a configured test project, use two different request volumes. Confirm different URLs and savings, reload both, and check that editing the calculator leaves the original report unchanged. Inspect Twitterbot HTML for the canonical origin and both image tags. Compare the two 1200 × 630 PNGs. Check a missing UUID and an unavailable storage backend separately.
+- Use synthetic contacts only with a mocked sender. Keep real delivery pending until an authorized sender and recipient are available. Verify inbox receipt separately from provider acceptance.
