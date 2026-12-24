@@ -58,16 +58,14 @@ the baseline cost calculator.
 - The DeepSeek API evidence supports two distinct current model IDs. Counting an alias as a third tier would duplicate a model. This remains a coverage exception. Where prefix minimums could not be verified, the estimate omits a cache discount.
 - Ten workload lines bound the review screen and extraction size. The user can always enter them manually. Intake reserves against maximum token rates to limit exposure even under concurrent requests.
 
-## December 24, 2026 · M4 · #19 and #20
+## Day 4 — 2026-12-24
 
 **Hours worked:** Pending personal time log.
 
-**Reflections:** Pending.
+**Shipped today:** Implemented public report snapshots, savings cards, optional private lead capture and backend email requests for #19 and #20. The paired assistant successfully applied the reports migration to hosted Supabase, stored a synthetic lead, confirmed duplicate prevention and verified that the public snapshot excluded private contact data. For PR #21, added creator-only email authorization and longer report deadlines. Local lint, type checks, all 103 tests and the production build passed. [Verification notes](TESTS.md#report-sharing-and-email) distinguish the local simulations from the hosted checks.
 
-**Implemented** public snapshot creation after disclosure, report pages and savings cards, optional private lead capture, and backend Resend submission. Read both GitHub issues and started from fast-forwarded main at 29aea4a. Added one separate reports migration. The database reserves a unique report and address pair before the provider call. A failed or uncertain attempt still consumes that reservation to prevent repeated sends.
+**Learned:** Pending personal reflection.
 
-**Verified locally** with Node 22.17.0 and Postgres.app 18.6. The disposable socket-only cluster passed intake and report checks, including role denials, 24 concurrent snapshot requests after two prior saves, and ten concurrent attempts for the same report and recipient. One lead was saved. The sandbox initially denied shared memory and Turbopack worker ports. Reran with local permissions and set aside the generated Turbopack cache. The final npm run check passed lint, type checking, 93 tests including mocked delivery, and the production build.
+**Stuck on:** The paired assistant observed hosted Supabase response times of 5.5–9.4 seconds. The four-second cutoff caused report creation failures and unavailable public previews. Raised the deadline to 15 seconds per report RPC and verified the change locally with simulated delays. Database writes have no automatic retry.
 
-**Crawler check** used the production server with temporary in-memory Supabase responses and synthetic Anthropic workloads at 1,000 and 4,000 requests. The first image stream failed. Combined the annual caption into one text child, rebuilt and repeated the HTTP checks. Twitterbot HTML contained the trusted image URL, Open Graph and large Twitter card tags. Monthly estimates of $4.74 and $18.96 produced different 1200 × 630 PNGs (29,172 and 32,798 bytes). An unknown UUID returned 404 with the missing report message.
-
-**Pending** hosted migration and integration, authorized inbox verification, and deployment. No hosted SQL, Gemini request or actual email was used for M4.
+**Tomorrow:** Recheck the updated deadlines and creator authorization against the existing hosted setup. Inbox delivery remains pending an authorized sender and recipient.

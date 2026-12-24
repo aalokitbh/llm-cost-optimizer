@@ -40,7 +40,16 @@ Run `python3 scripts/verify-intake-postgres.py supabase/intake.sql` separately a
 
 ## Report sharing and email
 
-- `npm test` exercises both POST routes with fake configuration and mocked fetch. Cases include forged totals, extra workload fields, invalid scenarios, oversized bodies, untrusted URLs, offer boundaries, storage failures, duplicate and quota outcomes, missing sender, provider rejection and acceptance.
+- `npm test -- src/lib/reports/reports.test.ts` exercises both POST routes with fake configuration and mocked fetch. Cases include forged totals, extra workload fields, invalid scenarios, oversized bodies, untrusted URLs, offer boundaries, storage failures, duplicate and quota outcomes, missing sender, provider rejection and acceptance.
+- Tests check that missing, forged, mismatched and old-secret signatures fail before the first database call. They also check the creator request, duplicate suppression, token handling in the browser request and absence of the token from public markup, metadata and downstream requests.
+- A simulated clock exercises slow reads and writes, the 15-second RPC deadline, two sequential email RPCs plus delivery, and the browser's 25- and 45-second limits. Timed-out writes must produce no automatic retry or outbound email.
 - The isolated PostgreSQL command above also applies `supabase/reports.sql`. It tests table and RPC permissions, RLS, distinct snapshots, a read after lead capture, concurrent IP and recipient limits, and duplicate suppression after quota expiry.
 - For a configured test project, use two different request volumes. Confirm different URLs and savings, reload both, and check that editing the calculator leaves the original report unchanged. Inspect Twitterbot HTML for the canonical origin and both image tags. Compare the two 1200 × 630 PNGs. Check a missing UUID and an unavailable storage backend separately.
 - Use synthetic contacts only with a mocked sender. Keep real delivery pending until an authorized sender and recipient are available. Verify inbox receipt separately from provider acceptance.
+
+### December 24 verification
+
+- **Hosted Supabase, paired assistant.** The migration succeeded. A synthetic lead was stored, duplicate prevention worked and private contact data stayed out of the public snapshot. The original four-second deadline caused creation and preview failures with observed responses of 5.5–9.4 seconds. Hosted verification of the PR #21 fixes remains pending.
+- **Isolated PostgreSQL 18.6.** The original M4 run passed intake and report checks, including role denials, 24 concurrent snapshot requests after two prior saves, and ten concurrent requests for the same report and recipient. Only one lead was saved.
+- **Local production build with simulated Supabase.** The initial image stream failed. After combining the annual caption into one text child, Twitterbot HTML included the trusted image URL and both sets of social tags. Monthly estimates of $4.74 and $18.96 produced different 1200 × 630 PNGs (29,172 and 32,798 bytes). An unknown UUID returned 404.
+- **Local PR #21 checks.** The production server used an in-memory fixture with a 5.5-second save and a 9.4-second read. Creation returned 201 in 5.572 seconds and the Twitterbot preview returned 200 in 9.504 seconds. Missing, invalid and wrong-report tokens returned 403 without an RPC. A valid token saved one synthetic lead with the sender disabled, then the duplicate returned 409. The public HTML excluded the token and contact details.
