@@ -1,11 +1,11 @@
 import { createHmac } from "node:crypto";
-import { isIP } from "node:net";
+import { identity, readJson } from "../../../lib/request";
 import { generationRequest, readSuggestions } from "../../../lib/intake/extraction";
 import { MAX_TEXT } from "../../../lib/intake/review";
 
 export const runtime = "nodejs";
 
-const MAX_BYTES = 12 * 1024;
+
 const headers = { "Cache-Control": "no-store" };
 const fallback = "Enter your workloads manually below.";
 
@@ -13,47 +13,12 @@ function failure(status: number, message: string) {
     return Response.json({ error: message + " " + fallback }, { status, headers });
 }
 
-// Content-Length alone cannot bound requests using chunked transfer.
 async function readText(request: Request): Promise<string> {
-    const reader = request.body?.getReader();
-    if (!reader) throw new Error("Missing body");
-    const decoder = new TextDecoder("utf-8", { fatal: true });
-    let timedOut = false;
-    const timer = setTimeout(() => {
-        timedOut = true;
-        void reader.cancel().catch(() => {});
-    }, 5_000);
-    let size = 0;
-    let raw = "";
-    try {
-        while (true) {
-            const { done, value } = await reader.read();
-            if (timedOut) throw new DOMException("Slow upload", "TimeoutError");
-            if (done) break;
-            size += value.byteLength;
-            if (size > MAX_BYTES) {
-                void reader.cancel().catch(() => {});
-                throw new RangeError();
-            }
-            raw += decoder.decode(value, { stream: true });
-        }
-    } finally {
-        clearTimeout(timer);
-        reader.releaseLock();
-    }
-    const body = JSON.parse(raw + decoder.decode());
-    if (!body || Object.keys(body).length !== 1 || typeof body.text !== "string" ||
+    const body = await readJson(request, 12 * 1024);
+    if (!body || typeof body !== "object" || !("text" in body) || Object.keys(body).length !== 1 || typeof body.text !== "string" ||
         !body.text.trim()) throw new Error("Invalid text");
     if (body.text.length > MAX_TEXT) throw new RangeError();
     return body.text.trim();
-}
-
-function identity(request: Request): string | null {
-    if (process.env.VERCEL === "1") {
-        const ip = request.headers.get("x-vercel-forwarded-for");
-        return ip && isIP(ip) ? ip : null;
-    }
-    return process.env.NODE_ENV === "development" ? "local-development" : null;
 }
 
 export async function POST(request: Request) {
