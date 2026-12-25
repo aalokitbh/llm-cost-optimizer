@@ -52,6 +52,36 @@ test("failed intake leaves manual editing, reload and calculation available", as
     await expect(page.getByLabel("Estimated costs")).toContainText("$1.23");
 });
 
+test("a corrected quality still requires review before calculation", async ({ page }) => {
+    const workload = {
+        provider: "Anthropic", modelId: "claude-sonnet-5-6", task: "chat", quality: "balanced",
+        requestsPerMonth: 1000, inputTokens: 800, outputTokens: 200, prefixPercent: 0, batchPercent: 0,
+    };
+    await page.route("**/api/intake", route => route.fulfill({
+        json: { lines: [{ workload, inferred: ["quality"] }] },
+    }));
+    await page.getByText("Describe your workload with AI").click();
+    await page.getByLabel("Describe your monthly usage").fill("1000 Sonnet 5.6 chats a month. Good enough is fine.");
+    await page.getByRole("button", { name: "Create draft" }).click();
+    await page.getByRole("button", { name: "Review 1 workload" }).click();
+
+    const quality = page.getByRole("combobox", { name: /Quality requirement.*Inferred/ });
+    await expect(quality).toHaveValue("balanced");
+    await expect(quality.locator("option:checked")).toHaveText("Good enough is fine");
+    const review = page.getByRole("checkbox", { name: /I reviewed the AI draft/ });
+    const calculate = page.getByRole("button", { name: "Calculate savings" });
+    await calculate.click();
+    await expect(review).toBeFocused();
+    await expect(page.getByLabel("Estimated costs")).toHaveCount(0);
+    await review.check();
+    await page.reload();
+    await expect(quality).toHaveValue("balanced");
+    await expect(review).not.toBeChecked();
+    await review.check();
+    await calculate.click();
+    await expect(page.getByLabel("Estimated costs")).toContainText("Current monthly spend$3.60");
+});
+
 test("intake waits for all server stages then times out once", async ({ page }) => {
     await page.clock.install();
     let calls = 0;

@@ -2,6 +2,11 @@ import { findModelPricing, fits } from "./pricing/catalogue";
 
 export const TASKS = ["chat", "classification", "summarisation", "code", "rag", "agentic"] as const;
 export const QUALITIES = ["frontier", "balanced", "economy"] as const;
+export const QUALITY_LABELS = {
+    frontier: "Must stay frontier",
+    balanced: "Good enough is fine",
+    economy: "Cheapest that works",
+} satisfies Record<typeof QUALITIES[number], string>;
 export const MAX_LINES = 10;
 
 export type Workload = {

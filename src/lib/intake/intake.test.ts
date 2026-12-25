@@ -55,6 +55,53 @@ describe("reviewable workload extraction", () => {
     });
 
     it.each([
+        ["Must stay frontier", "frontier", "balanced"],
+        ["Good enough is fine", "balanced", "economy"],
+        ["Cheapest that works", "economy", "frontier"],
+    ])("preserves the explicit label '%s' when the suggestion disagrees", (label, expected, suggested) => {
+        const input = `${text}. ${label}.`;
+        const wrong = { workload: { ...workload, quality: suggested }, inferred: ["requestsPerMonth"] };
+        const [result] = readSuggestions(completion({ lines: [wrong] }), input);
+        expect(result.workload).toEqual({ ...workload, quality: expected });
+        expect(result.inferred).toEqual(expect.arrayContaining(["quality", "requestsPerMonth"]));
+        expect(generationRequest(input).systemInstruction.parts[0].text).toContain(`"${label}" means ${expected}`);
+    });
+
+    it.each([
+        "Do not choose Cheapest that works.",
+        "Must stay frontier is not required.",
+        "Cheapest that works?",
+        "Must stay frontier. Cheapest that works.",
+        "Cheapest that works. Or maybe Must stay frontier.",
+        "Cheapest that works. Actually, use frontier.",
+        "Cheapest that works. Do not use Cheapest that works.",
+    ])("leaves the suggestion for review on ambiguous input '%s'", phrase => {
+        const [result] = readSuggestions(completion({ lines: [line] }), `${text}. ${phrase}`);
+        expect(result.workload.quality).toBe("balanced");
+        expect(result.inferred).toContain("quality");
+    });
+
+    it("marks a corrected quality even when the model omitted the flag and the enum appears literally", () => {
+        const suggested = completion({ lines: [{ workload, inferred: [] }] });
+        const [result] = readSuggestions(suggested, `${text}\nMust stay frontier`);
+        expect(result.workload.quality).toBe("frontier");
+        expect(result.inferred).toContain("quality");
+    });
+
+    it("does not apply one standalone preference across workloads", () => {
+        const other = { ...workload, task: "code", requestsPerMonth: 2000, quality: "economy" };
+        const input = `${text}. Must stay frontier.\n2000 code requests per month.`;
+        const lines = readSuggestions(completion({ lines: [line, { workload: other, inferred: [] }] }), input);
+        expect(lines.map(item => item.workload)).toEqual([workload, other]);
+        expect(reviewDrafts({ lines }).every(draft => draft.generated)).toBe(true);
+    });
+
+    it("rejects an invalid suggestion before considering an explicit label", () => {
+        const invalid = { ...line, workload: { ...workload, quality: "unknown" } };
+        expect(() => readSuggestions(completion({ lines: [invalid] }), `${text}. Must stay frontier.`)).toThrow();
+    });
+
+    it.each([
         ["unknown model", { ...line, workload: { ...workload, modelId: "unsupported" } }],
         ["negative requests", { ...line, workload: { ...workload, requestsPerMonth: -1 } }],
         ["range violation", { ...line, workload: { ...workload, prefixPercent: 101 } }],
@@ -167,6 +214,23 @@ describe("intake route with mocked network", () => {
             candidateCount: 1, maxOutputTokens: 2048, responseMimeType: "application/json",
             responseJsonSchema: { type: "object", required: ["lines"] },
         });
+    });
+
+    it("keeps the #26 chat workload balanced and reviewable after a mocked economy suggestion", async () => {
+        const description = "Our support chatbot uses Anthropic Claude Sonnet 5.6 (claude-sonnet-5-6) for 1000 chat requests per month. " +
+            "Each request averages 800 input tokens and 200 output tokens. Good enough is fine. " +
+            "The repeated input prefix is 0% and 0% can wait 24 hours.";
+        const chat = { ...workload, inputTokens: 800, outputTokens: 200 };
+        const suggestion = { workload: { ...chat, quality: "economy" }, inferred: ["quality"] };
+        mockFetch.mockResolvedValueOnce(Response.json("reserved"))
+            .mockResolvedValueOnce(Response.json(completion({ lines: [suggestion] })));
+        const response = await POST(request(JSON.stringify({ text: description })));
+        expect(response.status).toBe(200);
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+        const [draft] = reviewDrafts(await response.json());
+        expect(parseDraft(draft)).toEqual(chat);
+        expect(draft.inferred).toContain("quality");
+        expect(draft.generated).toBe(true);
     });
 
     it("cancels a stalled upload without reserving a slot", async () => {

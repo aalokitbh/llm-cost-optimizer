@@ -26,6 +26,13 @@ Run `npm test -- src/lib/intake/intake.test.ts`. These tests use mocked network 
 
 Run `python3 scripts/verify-intake-postgres.py supabase/intake.sql` separately as a non-root user with PostgreSQL server binaries and pg_config. CI includes this check in addition to `npm run check`. It creates a disposable cluster with a private Unix socket. It checks role access, isolation, invalid tags, 18 simultaneous requests for one IP, 36 across IPs, migration reapplication and expiration boundaries. It does not connect to the developer's database.
 
+### Simulated quality review for #26
+
+The [December 25 live observation](PROMPTS.md#december-25-observation-for-issue-26) predates this fix. These checks use simulated responses.
+
+- Vitest replays the exact #26 description through the intake route with a mocked reservation and an `economy` reply. It checks that the draft retains every other field, shows `balanced` and still requires review. Separate cases cover all three label mappings, missing inference flags, negation, questions, conflicting choices, invalid responses and multiple workloads.
+- On desktop and narrow mobile, `npm run test:browser` supplies a corrected API response. Chromium shows **Good enough is fine** with an **Inferred** marker and blocks unchecked calculation. Reloading keeps the choice and clears confirmation. Confirming produces the $3.60 monthly baseline. A separate failed-request test exercises the manual fallback.
+
 ### Browser checks on December 23
 
 - Real local production build, no credentials. A description returned an explicit manual-entry message, the existing two lines stayed intact and calculation still worked.
