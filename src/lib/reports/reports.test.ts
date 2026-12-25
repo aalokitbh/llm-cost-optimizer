@@ -257,3 +257,12 @@ describe("report deadlines", () => {
         expect(mock).toHaveBeenCalledTimes(3);
     });
 });
+
+it.each(["RESEND_API_KEY", "EMAIL_FROM"])("keeps the link but withholds email access without %s", async key => {
+    vi.stubEnv(key, undefined);
+    mock.mockResolvedValueOnce(Response.json(id));
+    expect(await (await save(post(input))).json()).toEqual({
+        state: "created", url: "https://trusted.example/reports/" + id,
+    });
+    expect(mock).toHaveBeenCalledOnce();
+});

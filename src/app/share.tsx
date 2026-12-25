@@ -3,10 +3,11 @@ import { bands, offers } from "../lib/reports/shared";
 import { useState } from "react";
 import type { Report, Scenario } from "../lib/cost/optimize";
 
-export function Share({ report, settings }: { report: Report; settings: Scenario }) {
+type Pending = { busy: boolean; setBusy: (pending: boolean) => void };
+
+export function Share({ report, settings, busy, setBusy }: Pending & { report: Report; settings: Scenario }) {
     const [saved, setSaved] = useState<{ url: string; emailToken?: string }>();
     const url = saved?.url;
-    const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
 
     async function create() {
@@ -15,7 +16,7 @@ export function Share({ report, settings }: { report: Report; settings: Scenario
         setBusy(false);
         if (result.state === "created" && result.url) {
             setSaved({ url: result.url, emailToken: result.emailToken });
-            setMessage(result.emailToken ? "Public snapshot saved." : "Public snapshot saved. Email is unavailable.");
+            setMessage(result.emailToken ? "Public snapshot saved." : "Public snapshot saved. Email is unavailable. Copy the link above.");
         } else setMessage(result.state === "limit" ? "Sharing limit reached. Try again in an hour."
             : result.state === "invalid" ? "Check your workloads and scenario."
             : "Sharing unavailable. Your calculation is still here.");
@@ -31,16 +32,16 @@ export function Share({ report, settings }: { report: Report; settings: Scenario
 
     return <section className="panel card">
         <h2>Save and share</h2>
-        <p>Anyone with the link can view and reshare this fixed public snapshot of models, tasks,
+        <p>We store a public snapshot until the owner deletes it. Anyone with the link can view and reshare your models, tasks,
             volumes, scenario assumptions, costs and savings. Contact details and pasted text stay out.
-            No account or email required.</p>
+            Copy the link before editing or leaving this report.</p>
         {!url ? <button className="primary" disabled={busy} onClick={create}>
             {busy ? "Saving…" : "Create public link"}</button> : <>
             <a className="link" href={url} target="_blank" rel="noreferrer">{url}</a>
             <button className="secondary mt-3" onClick={copy}>Copy link</button>
         </>}
         <p role="status">{message}</p>
-        {saved?.emailToken && <Delivery id={saved.url.split("/").at(-1)!} emailToken={saved.emailToken} report={report}/>}
+        {saved?.emailToken && <Delivery busy={busy} setBusy={setBusy} id={saved.url.split("/").at(-1)!} emailToken={saved.emailToken} report={report}/>}
     </section>;
 }
 
@@ -56,19 +57,22 @@ const notices: Record<string, string> = {
     unavailable: "Couldn’t confirm saving or sending. Copy the link above.",
 };
 
-function Delivery({ id, emailToken, report }: { id: string; emailToken: string; report: Report }) {
+function Delivery({ id, emailToken, report, busy, setBusy }: Pending & { id: string; emailToken: string; report: Report }) {
     const [state, setState] = useState("");
     const eligible = offers(report.saved, report.monthlyUsd);
     return <details>
         <summary>Email me this report</summary>
-        <p>We save your details and preferences privately. Only email is required. We request one email per address for this link.</p>
+        <p>We privately store your email, optional company, role, spend and preferences with this report until owner deletion, even if delivery fails. Only email is required. We send the address and link to Resend for one delivery attempt.</p>
         <form className="delivery" method="post" onSubmit={async event => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
+            if (busy) return;
+            setBusy(true);
             setState("busy");
             const result = await postReport({ path: "/email", emailToken, payload: {
                 id, ...Object.fromEntries(data), alert: data.has("alert"), call: data.has("call"),
             } });
+            setBusy(false);
             setState(result.state);
         }}>
             <div className="fields">
@@ -82,7 +86,7 @@ function Delivery({ id, emailToken, report }: { id: string; emailToken: string; 
             </div>
             {eligible.call && <label><input type="checkbox" name="call"/>Contact me about a call with Meterline</label>}
             {eligible.alert && <label><input type="checkbox" name="alert"/>Email me about model price drops</label>}
-            <button className="primary" disabled={state === "busy"}>{state === "busy" ? "Requesting…" : "Save details and request email"}</button>
+            <button className="primary" disabled={busy}>{state === "busy" ? "Requesting…" : "Save details and request email"}</button>
             <p role="status">{state && state !== "busy" && (notices[state] ?? notices.unavailable)}</p>
         </form>
     </details>;

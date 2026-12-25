@@ -38,6 +38,7 @@ export default function HomePage() {
     const [error, setError] = useState("");
     const [settings, setSettings] = useState(defaultScenario);
     const [report, setReport] = useState<Report | null>(null);
+    const [sharing, setSharing] = useState(false);
     const [showRates, setShowRates] = useState(false);
     const dialog = useRef<HTMLDialogElement>(null);
     const heading = useRef<HTMLHeadingElement>(null);
@@ -99,10 +100,10 @@ export default function HomePage() {
             {report ? <>
                 <div className="report-heading">
                     <h1 ref={heading} tabIndex={-1}>Your savings report</h1>
-                    <button className="secondary" onClick={() => { setReport(null); focusTitle(); }}>
+                    <button className="secondary" disabled={sharing} onClick={() => { setReport(null); focusTitle(); }}>
                         <Icon name="edit"/>Edit workloads</button>
                 </div>
-                <Results report={report} settings={settings} onChange={next => {
+                <Results sharing={sharing} setSharing={setSharing} report={report} settings={settings} onChange={next => {
                     setSettings(next);
                     setReport(optimize(report.lines.map(line => line.workload), next));
                 }}/>
@@ -143,7 +144,7 @@ export default function HomePage() {
                     </form>
                 </section>
                 <div className="subfooter">
-                    <span><Icon name="lock"/>{storageWarning ? "Local draft unavailable" : "Manual entries stay in this browser"}</span>
+                    <span><Icon name="lock"/>{storageWarning ? "Local draft unavailable" : "Drafts save in this browser until reset. Sharing saves a public copy."}</span>
                     <button onClick={() => {
                         if (replace([blank()], "Workloads cleared.")) resetIntake(v => v + 1);
                     }}>Reset form</button>

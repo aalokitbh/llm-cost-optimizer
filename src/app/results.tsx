@@ -23,9 +23,9 @@ function reason(line: Report["lines"][number]) {
     return text[0].toUpperCase() + text.slice(1) + ".";
 }
 
-type Props = { report: Report; settings: Scenario; onChange: (settings: Scenario) => void };
+type Props = { sharing: boolean; setSharing: (pending: boolean) => void; report: Report; settings: Scenario; onChange: (settings: Scenario) => void };
 
-export function Results({ report, settings, onChange }: Props) {
+export function Results({ sharing, setSharing, report, settings, onChange }: Props) {
     const largest = Math.max(0.000001, ...levers.map(key => Math.abs(report.savings[key])));
     const reduction = report.monthlyUsd ? 100 * report.saved / report.monthlyUsd : 0;
     return <div className="report">
@@ -56,18 +56,18 @@ export function Results({ report, settings, onChange }: Props) {
                 <h2>Scenario assumptions</h2>
                 <p>Test how much your estimates depend on these assumptions.</p>
                 <label>Cache hits on eligible prefixes
-                    <select value={settings.hitPercent} onChange={e => onChange({ ...settings, hitPercent: Number(e.target.value) })}>
+                    <select disabled={sharing} value={settings.hitPercent} onChange={e => onChange({ ...settings, hitPercent: Number(e.target.value) })}>
                         {[0, 25, 50, 80, 90, 100].map(v => <option key={v} value={v}>{v}%</option>)}
                     </select>
                 </label>
                 <label>Easy share of balanced traffic
-                    <select value={settings.routePercent} onChange={e => onChange({ ...settings, routePercent: Number(e.target.value) })}>
+                    <select disabled={sharing} value={settings.routePercent} onChange={e => onChange({ ...settings, routePercent: Number(e.target.value) })}>
                         {[0, 10, 20, 30, 40].map(v => <option key={v} value={v}>{v}%</option>)}
                     </select>
                 </label>
-                <label><input type="checkbox" checked={settings.offPeak}
+                <label><input type="checkbox" disabled={sharing} checked={settings.offPeak}
                     onChange={e => onChange({ ...settings, offPeak: e.target.checked })}/>Use DeepSeek off-peak rates</label>
-                <label><input type="checkbox" checked={settings.committed}
+                <label><input type="checkbox" disabled={sharing} checked={settings.committed}
                     onChange={e => onChange({ ...settings, committed: e.target.checked })}/>Assume a 20% Meterline commitment</label>
                 <small>{settings.committed ? "Includes" : "Could add"} {usd(report.potentialCredit)} per month in hypothetical savings.</small>
             </section>
@@ -107,7 +107,7 @@ export function Results({ report, settings, onChange }: Props) {
                 </div>)}
             </details>
         </section>)}
-        <Share key={JSON.stringify(settings)} report={report} settings={settings}/>
+        <Share busy={sharing} setBusy={setSharing} key={JSON.stringify(settings)} report={report} settings={settings}/>
         <details className="panel card methodology">
             <summary>How to interpret this report</summary>
             <p>The baseline assumes standard, uncached requests. The calculator compares models within your quality floor, prices eligible batches, then credits only the remaining cache savings. Unknown eligibility receives no discount.</p>

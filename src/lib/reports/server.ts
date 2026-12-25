@@ -89,7 +89,8 @@ export function canEmail(request: Request, id: string) {
 const headers = { "Cache-Control": "private, no-store" };
 
 export function createdReport(id: string) {
-    return Response.json({ state: "created", url: reportUrl(id), emailToken: emailToken(id) },
+    return Response.json({ state: "created", url: reportUrl(id),
+        emailToken: process.env.RESEND_API_KEY && process.env.EMAIL_FROM ? emailToken(id) : undefined },
         { status: 201, headers });
 }
 
