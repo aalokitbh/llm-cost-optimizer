@@ -48,7 +48,7 @@ it("reprices valid lines and publishes only snapshot fields", async () => {
     expect(result.headers.has("set-cookie")).toBe(false);
     const created = await result.json();
     expect(created).toEqual({ state: "created", url: "https://trusted.example/reports/" + id,
-        emailToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) });
+        deliveryMode: "normal", emailToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) });
     expect(mock.mock.calls[0][1].body).not.toContain(created.emailToken);
     const { payload, tag } = JSON.parse(mock.mock.calls[0][1].body);
     expect(tag).toMatch(/^[a-f0-9]{64}$/);
@@ -258,11 +258,43 @@ describe("report deadlines", () => {
     });
 });
 
-it.each(["RESEND_API_KEY", "EMAIL_FROM"])("keeps the link but withholds email access without %s", async key => {
+it.each(["RESEND_API_KEY", "EMAIL_FROM"])("keeps creator access and discloses disabled delivery without %s", async key => {
     vi.stubEnv(key, undefined);
     mock.mockResolvedValueOnce(Response.json(id));
     expect(await (await save(post(input))).json()).toEqual({
         state: "created", url: "https://trusted.example/reports/" + id,
+        deliveryMode: "off", emailToken: expect.any(String),
     });
     expect(mock).toHaveBeenCalledOnce();
+});
+
+it.each([
+    ["onboarding@resend.dev", undefined, false],
+    ["Tokenfold <Onboarding@Resend.dev>", "other@example.org", false],
+    ["onboarding@resend.dev", " TEST@example.org ", true],
+] as const)("restricts test delivery from %s to %s", async (sender, recipient, allowed) => {
+    vi.stubEnv("EMAIL_FROM", sender);
+    vi.stubEnv("RESEND_TEST_RECIPIENT", recipient);
+    mock.mockResolvedValueOnce(Response.json(id));
+    const created = await (await save(post(input))).json();
+    expect(created).toEqual({ state: "created", url: "https://trusted.example/reports/" + id,
+        deliveryMode: "test", emailToken: expect.any(String) });
+    mock.mockClear();
+    mock.mockResolvedValueOnce(Response.json(snapshot(input))).mockResolvedValueOnce(Response.json("saved"))
+        .mockResolvedValueOnce(Response.json({ id: "message" }));
+    const result = await email(post({ ...contact, deliveryMode: "test" }, created.emailToken));
+    expect(await result.json()).toEqual({ state: allowed ? "accepted" : "sender_unavailable" });
+    expect(mock.mock.calls[1][1].body).toContain(contact.company);
+    expect(mock).toHaveBeenCalledTimes(allowed ? 3 : 2);
+    if (allowed) expect(JSON.parse(mock.mock.calls[2][1].body).to).toEqual(["test@example.org"]);
+});
+
+it("honors save-only consent even if a sender becomes available", async () => {
+    vi.stubEnv("EMAIL_FROM", "");
+    const token = await creatorToken();
+    vi.stubEnv("EMAIL_FROM", "sender@example.org");
+    mock.mockResolvedValueOnce(Response.json(snapshot(input))).mockResolvedValueOnce(Response.json("saved"));
+    const response = await email(post({ ...contact, deliveryMode: "off" }, token));
+    expect(await response.json()).toEqual({ state: "sender_unavailable" });
+    expect(mock).toHaveBeenCalledTimes(2);
 });

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { canEmail, fields, handle, Invalid, readReport, reply, reportUrl, rpc, validId } from "../../../../lib/reports/server";
+import { canEmail, deliveryMode, fields, handle, Invalid, readReport, reply, reportUrl, rpc, validId } from "../../../../lib/reports/server";
 import { bands, offers } from "../../../../lib/reports/shared";
 
 function clean(value: unknown, max: number) {
@@ -22,7 +22,13 @@ function contactDetails(data: Record<string, unknown>) {
     return { email, company: clean(data.company, 100), role: clean(data.role, 80), spend, call, alert };
 }
 
-async function deliver(id: string, email: string) {
+async function deliver(id: string, email: string, requestedMode: unknown) {
+    const mode = deliveryMode();
+    // Never widen consent if configuration changed while the form was open.
+    if (mode === "off" || (requestedMode !== undefined && requestedMode !== mode) ||
+        (mode === "test" && email !== process.env.RESEND_TEST_RECIPIENT?.trim().toLowerCase())) {
+        return reply("sender_unavailable", 503);
+    }
     const { RESEND_API_KEY, EMAIL_FROM } = process.env;
     if (!RESEND_API_KEY || !EMAIL_FROM) return reply("sender_unavailable", 503);
     try {
@@ -43,7 +49,7 @@ async function deliver(id: string, email: string) {
 
 export function POST(request: Request) {
     return handle(request, async (input, tag) => {
-        const data = fields(input, ["id", "email", "company", "role", "spend", "call", "alert"]);
+        const data = fields(input, ["id", "email", "company", "role", "spend", "call", "alert", "deliveryMode"]);
         const { id } = data;
         if (!validId(id)) throw new Invalid();
         if (!canEmail(request, id)) return reply("forbidden", 403);
@@ -56,6 +62,6 @@ export function POST(request: Request) {
         if (result === "limit") return reply("limit", 429);
         if (result === "duplicate") return reply("duplicate", 409);
         if (result !== "saved") return reply("unavailable", 503);
-        return deliver(id, contact.email);
+        return deliver(id, contact.email, data.deliveryMode);
     });
 }

@@ -1,12 +1,12 @@
 import { postReport } from "../lib/reports/client";
-import { bands, offers } from "../lib/reports/shared";
+import { bands, offers, type DeliveryMode } from "../lib/reports/shared";
 import { useState } from "react";
 import type { Report, Scenario } from "../lib/cost/optimize";
 
 type Pending = { busy: boolean; setBusy: (pending: boolean) => void };
 
 export function Share({ report, settings, busy, setBusy }: Pending & { report: Report; settings: Scenario }) {
-    const [saved, setSaved] = useState<{ url: string; emailToken?: string }>();
+    const [saved, setSaved] = useState<{ url: string; emailToken?: string; mode: DeliveryMode }>();
     const url = saved?.url;
     const [message, setMessage] = useState("");
 
@@ -15,8 +15,8 @@ export function Share({ report, settings, busy, setBusy }: Pending & { report: R
         const result = await postReport({ path: "", payload: { lines: report.lines.map(line => line.workload), settings } });
         setBusy(false);
         if (result.state === "created" && result.url) {
-            setSaved({ url: result.url, emailToken: result.emailToken });
-            setMessage(result.emailToken ? "Public snapshot saved." : "Public snapshot saved. Email is unavailable. Copy the link above.");
+            setSaved({ url: result.url, emailToken: result.emailToken, mode: result.deliveryMode ?? "off" });
+            setMessage("Public snapshot saved.");
         } else setMessage(result.state === "limit" ? "Sharing limit reached. Try again in an hour."
             : result.state === "invalid" ? "Check your workloads and scenario."
             : "Sharing unavailable. Your calculation is still here.");
@@ -41,28 +41,35 @@ export function Share({ report, settings, busy, setBusy }: Pending & { report: R
             <button className="secondary mt-3" onClick={copy}>Copy link</button>
         </>}
         <p role="status">{message}</p>
-        {saved?.emailToken && <Delivery busy={busy} setBusy={setBusy} id={saved.url.split("/").at(-1)!} emailToken={saved.emailToken} report={report}/>}
+        {saved && <p>{disclosures[saved.mode]}</p>}
+        {saved?.emailToken && <Delivery mode={saved.mode} busy={busy} setBusy={setBusy} id={saved.url.split("/").at(-1)!} emailToken={saved.emailToken} report={report}/>}
     </section>;
 }
 
+const disclosures: Record<DeliveryMode, string> = {
+    off: "Email is off. You can still save contact details and preferences. Copy the link above.",
+    test: "Resend test sender. Only the configured test address can receive email. Other addresses save details only. Copy the link above.",
+    normal: "You can request one report email per address through Resend. Inbox delivery is not guaranteed.",
+};
+
 const notices: Record<string, string> = {
     accepted: "Details saved. The email service accepted your request. Delivery is not confirmed.",
-    sender_unavailable: "Details saved. Email sending is unavailable. Copy the link above.",
+    sender_unavailable: "Details saved. No email sent. Copy the link above.",
     failed: "Details saved. We couldn’t confirm sending. Use the link above.",
-    duplicate: "Already requested for this address. No second email sent.",
+    duplicate: "Details already saved for this address. No new email sent.",
     limit: "Request limit reached. Try again in an hour.",
     invalid: "Check your email address and optional details.",
-    forbidden: "Email access is unavailable for this snapshot. You can still copy the public link.",
+    forbidden: "Contact form access is unavailable for this snapshot. You can still copy the public link.",
     missing: "Report not found. Create a new snapshot.",
     unavailable: "Couldn’t confirm saving or sending. Copy the link above.",
 };
 
-function Delivery({ id, emailToken, report, busy, setBusy }: Pending & { id: string; emailToken: string; report: Report }) {
+function Delivery({ mode, id, emailToken, report, busy, setBusy }: Pending & { mode: DeliveryMode; id: string; emailToken: string; report: Report }) {
     const [state, setState] = useState("");
     const eligible = offers(report.saved, report.monthlyUsd);
     return <details>
-        <summary>Email me this report</summary>
-        <p>We privately store your email, optional company, role, spend and preferences with this report until owner deletion, even if delivery fails. Only email is required. We send the address and link to Resend for one delivery attempt.</p>
+        <summary>{mode === "off" ? "Save contact details (optional)" : "Email me this report"}</summary>
+        <p>We privately store your email, optional company, role, spend and preferences with this report until owner deletion, even if delivery fails. Only email is required. {mode !== "off" && "For delivery, we share your address and report link with Resend."}</p>
         <form className="delivery" method="post" onSubmit={async event => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
@@ -70,7 +77,7 @@ function Delivery({ id, emailToken, report, busy, setBusy }: Pending & { id: str
             setBusy(true);
             setState("busy");
             const result = await postReport({ path: "/email", emailToken, payload: {
-                id, ...Object.fromEntries(data), alert: data.has("alert"), call: data.has("call"),
+                id, deliveryMode: mode, ...Object.fromEntries(data), alert: data.has("alert"), call: data.has("call"),
             } });
             setBusy(false);
             setState(result.state);
@@ -86,7 +93,7 @@ function Delivery({ id, emailToken, report, busy, setBusy }: Pending & { id: str
             </div>
             {eligible.call && <label><input type="checkbox" name="call"/>Contact me about a call with Meterline</label>}
             {eligible.alert && <label><input type="checkbox" name="alert"/>Email me about model price drops</label>}
-            <button className="primary" disabled={busy}>{state === "busy" ? "Requesting…" : "Save details and request email"}</button>
+            <button className="primary" disabled={busy}>{busy ? "Saving…" : mode === "off" ? "Save details only" : "Save details and request email"}</button>
             <p role="status">{state && state !== "busy" && (notices[state] ?? notices.unavailable)}</p>
         </form>
     </details>;
