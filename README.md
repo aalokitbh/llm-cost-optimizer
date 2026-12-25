@@ -24,7 +24,7 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). Select **Try an example**, then **Calculate savings**. This sample should show $1,725.00 in current monthly spend with the December 23 rate snapshot. Change the routing share or commitment to see the estimate move.
 
-Run `npm run check` for lint, type checks, unit tests and a production build. Run `npm start` after building to try the production server. [Test instructions](TESTS.md) also describe the separate PostgreSQL check in CI.
+Run `npm run check` for lint, type checks, unit tests and a production build. Run `npm start` after building to try the production server. [Test instructions](TESTS.md) cover isolated PostgreSQL and production Chromium checks in CI. For browser tests, run `npx playwright install chromium --only-shell` and then `npm run test:browser`. This builds with synthetic server settings and starts its own server on 127.0.0.1:3197. Rebuild normally before using that output elsewhere.
 
 ## Optional AI intake and deployment
 
@@ -36,11 +36,17 @@ For Vercel, import this repository as a Next.js project with the repository root
 
 For a new Supabase project, apply [reports.sql](supabase/reports.sql) once as the project database owner. It creates a separate private schema with RLS, no browser or service table access, and three service-only public RPCs. It can coexist with intake or run independently. Keep the Supabase project URL and backend `sb_secret_` key server-side. Set `APP_URL` to the canonical HTTPS origin without a path (local development can use http://localhost:3000). For `REPORT_IP_SECRET`, use 32 independent random bytes encoded as hex. Restart after configuration. Production writes require Vercel’s trusted client IP header. Local dev uses one shared bucket.
 
-After calculating, choose **Create public link** to save the displayed scenario. Anyone with the URL can redistribute the immutable estimate. No login, pasted text or contact is needed. The server accepts JSON up to 8 KiB, validates up to ten workloads and recalculates all totals. Changing assumptions starts a fresh share flow. Version 1 freezes model labels, usage, assumptions and USD estimates. Keep its reader when adding new versions.
+After calculating, choose **Create public link** to save the displayed scenario. Anyone with the URL can redistribute the immutable estimate. No login, pasted text or contact is needed. The server accepts JSON up to 8 KiB, validates up to ten workloads and recalculates all totals. Scenario and workload edits pause during saves and sends. Copy the link before changing assumptions, which starts a fresh share flow. Version 1 freezes model labels, usage, assumptions and USD estimates. Keep its reader when adding new versions.
 
-**Email me this report** is available in the results view that created the link. The server signs the report ID with a separate message prefix using `REPORT_IP_SECRET`. Only the creation response includes this token. React keeps it in memory and sends it in the email request’s `Authorization` header. Reloading the page or changing the scenario clears it. Rotating the secret invalidates existing tokens. The public link remains readable. Keep authorization headers and request and response bodies out of logs.
+The optional contact form is available only in the results view that created the link, including when email is off. The server signs the report ID with a separate message prefix using `REPORT_IP_SECRET`. Only the creation response includes this token. React keeps it in memory and sends it in the email request’s `Authorization` header. Reloading the page or changing the scenario clears it. Rotating the secret invalidates existing tokens. The public link remains readable. Keep authorization headers and request and response bodies out of logs.
 
-Submitting the email form stores the address and optional preferences privately. Use `RESEND_API_KEY` and an authorized `EMAIL_FROM` for delivery. Missing sender configuration still saves the lead. Each report and normalized address can reserve only once, even after an ambiguous failure. Acceptance by Resend does not prove inbox delivery. The call option appears above $1,000 monthly savings. Price alerts are opt-in below $50 or at most 5% savings. These preferences record interest only.
+Submitting the form stores the address, optional company, role, spend band and selected preferences privately with the report. The creation response discloses one of three delivery modes before submission. Keep all sender settings server-only and restart after changing them.
+
+- **Off** applies when `RESEND_API_KEY` or `EMAIL_FROM` is missing. **Save details only** records the contact without sending.
+- **Test** applies to `onboarding@resend.dev`, including display-name forms. Set `RESEND_TEST_RECIPIENT` to the single authorized test address. Only a trimmed, case-insensitive exact match can receive mail. An unset or different recipient saves details only. The server never returns the configured address.
+- **Normal** requires the key and an authorized sender on a verified domain. The server can request delivery after saving the contact. Configuration alone does not prove the sender works.
+
+Copy the public link in any mode. Each report and normalized address can reserve only once, even after an ambiguous failure. Acceptance by Resend does not prove inbox delivery. The call option appears above $1,000 monthly savings. Price alerts are opt-in below $50 or at most 5% savings. These preferences record interest only.
 
 Each report RPC has a 15-second deadline. The browser allows 25 seconds to create a report and 45 seconds to request email, including the report lookup, lead reservation and up to five seconds for Resend. A timeout can leave a write unconfirmed. The app never retries it automatically.
 
