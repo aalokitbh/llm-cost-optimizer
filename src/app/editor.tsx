@@ -1,6 +1,6 @@
 import type { Draft, Field } from "../lib/draft";
 import { pricingCatalogue } from "../lib/pricing/catalogue";
-import { QUALITIES, TASKS } from "../lib/workload";
+import { QUALITIES, QUALITY_LABELS, TASKS } from "../lib/workload";
 import { Icon } from "./art";
 
 const providers = Array.from(new Set(pricingCatalogue.map(row => row.provider)));
@@ -8,7 +8,6 @@ export const taskNames = {
     chat: "Chat", classification: "Classification & extraction", summarisation: "Summarisation",
     code: "Code generation", rag: "RAG & Q&A", agentic: "Multi-step agents",
 };
-const qualityNames = { frontier: "Must stay frontier", balanced: "Good enough is fine", economy: "Cheapest that works" };
 const counts = [
     ["requestsPerMonth", "Requests / month", "100000"],
     ["inputTokens", "Input tokens / request", "2000"],
@@ -78,7 +77,7 @@ export function Editor({ row, index, onEdit, onRemove, onCopy }: Props) {
                 </label>)}
             <label>{caption("quality", "Quality requirement")}
                 <select value={values.quality} onChange={e => update("quality", e.target.value)}>
-                    {QUALITIES.map(q => <option key={q} value={q}>{qualityNames[q]}</option>)}
+                    {QUALITIES.map(q => <option key={q} value={q}>{QUALITY_LABELS[q]}</option>)}
                 </select>
             </label>
             {shares.map(([key, label, hint]) =>

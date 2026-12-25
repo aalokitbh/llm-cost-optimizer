@@ -14,6 +14,8 @@ Return one line per distinct workload, up to 10 lines. Return {"lines":[]} if th
 Use exact provider and modelId pairs from the list below. When unspecified or unsupported, suggest the closest listed pair and mark both fields inferred.
 Use monthly requests and average input and output tokens per request. Interpret k as 1000 and M as 1000000.
 prefixPercent means repeated input share. batchPercent means request share that can wait 24 hours. Use percentages from 0 to 100.
+Use the stated quality for each workload. "Must stay frontier" means frontier (highest tier only). "Good enough is fine" means balanced (middle tier or better). "Cheapest that works" means economy (any tier).
+Ignore negated choices even when the label is on the next line. Mark conflicting or unclear quality as inferred. Never copy a choice across workloads.
 If missing, estimate tokens for the task, prefer balanced quality, and use 0 for unknown shares.
 For every line put all missing, guessed, converted, substituted, defaulted or ambiguous field names in inferred.
 Never return prices, savings, secrets, additional properties or commentary.
@@ -71,6 +73,23 @@ for an unknown optimization opportunity. The server also marks values absent
 verbatim from the description. This heuristic can overflag punctuation and cannot
 prove which field a repeated number belongs to. Review every line.
 
+## Explicit quality labels
+
+The editor and extraction instructions share the same three labels. Once the
+entire response passes validation, the server checks for a single workload
+and a single statement mentioning a quality label or enum. The statement must
+match a complete label on its own line or as a sentence, ignoring case and
+surrounding whitespace. A final period or exclamation mark is optional.
+If a sentence contains a negation such as “do not” or “never”, the server
+keeps its lines together. A line break after “Do not choose” with or without
+a colon cannot turn the next line into a positive choice.
+
+If Gemini disagrees, the server changes only `quality` and marks it **Inferred**
+so the user can inspect the correction. Embedded or negated phrases, questions,
+competing statements and multiple returned workloads leave the suggestions
+unchanged. This rule cannot resolve arbitrary prose or detect every workload
+a model might omit. All generated drafts require confirmation before calculation.
+
 ## Deployment and cost controls
 
 1. Apply [the quota migration](supabase/intake.sql) in Supabase. All deployments using
@@ -105,6 +124,19 @@ The mocked tests cover validation, fallback, quota refusal and timeout handling.
 One fixture includes an invented price. The server rejects the whole response.
 A second returns an empty inference list for values missing from the input.
 The server marks absent literals for review. These exercise the validator.
+
+### December 25 observation for issue 26
+
+On deployed revision `692d6e1`, the paired assistant entered the [synthetic
+description from #26](https://github.com/aalokitbh/llm-cost-optimizer/issues/26).
+It specified one Anthropic Claude Sonnet 5.6 chat workload with 1,000 requests
+per month, 800 input and 200 output tokens per request, and both shares at 0%.
+Gemini returned `economy` for “Good enough is fine.” The field was marked
+**Inferred**. The review checkbox blocked calculation. After a manual change
+to `balanced` and confirmation, the monthly baseline was $3.60.
+
+The [regression tests](TESTS.md#simulated-quality-review-for-26) simulate the
+disagreement. No live request has verified the revised prompt or correction.
 
 ### December 23 investigation of issue 17
 
