@@ -42,5 +42,8 @@ jobs:
       - name: Verify isolated PostgreSQL intake, report and delivery limits
         run: python3 scripts/verify-intake-postgres.py supabase/intake.sql
 
-      - name: Build application
-        run: npm run build
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium --only-shell
+
+      - name: Build, scan client assets and run browser smoke tests
+        run: npm run test:browser
