@@ -1,3 +1,4 @@
+import type { DeliveryMode } from "./shared";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { optimize, defaultScenario } from "../cost/optimize";
 import { identity, readJson } from "../request";
@@ -88,8 +89,16 @@ export function canEmail(request: Request, id: string) {
 
 const headers = { "Cache-Control": "private, no-store" };
 
+export function deliveryMode(): DeliveryMode {
+    const sender = process.env.EMAIL_FROM?.trim().toLowerCase();
+    if (!sender || !process.env.RESEND_API_KEY?.trim()) return "off";
+    // Also recognize display-name formats such as Tokenfold <onboarding@resend.dev>.
+    return sender.includes("onboarding@resend.dev") ? "test" : "normal";
+}
+
 export function createdReport(id: string) {
-    return Response.json({ state: "created", url: reportUrl(id), emailToken: emailToken(id) },
+    return Response.json({ state: "created", url: reportUrl(id),
+        emailToken: emailToken(id), deliveryMode: deliveryMode() },
         { status: 201, headers });
 }
 

@@ -53,3 +53,22 @@ Run `python3 scripts/verify-intake-postgres.py supabase/intake.sql` separately a
 - **Isolated PostgreSQL 18.6.** The original M4 run passed intake and report checks, including role denials, 24 concurrent snapshot requests after two prior saves, and ten concurrent requests for the same report and recipient. Only one lead was saved.
 - **Local production build with simulated Supabase.** The initial image stream failed. After combining the annual caption into one text child, Twitterbot HTML included the trusted image URL and both sets of social tags. Monthly estimates of $4.74 and $18.96 produced different 1200 × 630 PNGs (29,172 and 32,798 bytes). An unknown UUID returned 404.
 - **Local PR #21 checks.** The production server used an in-memory fixture with a 5.5-second save and a 9.4-second read. Creation returned 201 in 5.572 seconds and the Twitterbot preview returned 200 in 9.504 seconds. Missing, invalid and wrong-report tokens returned 403 without an RPC. A valid token saved one synthetic lead with the sender disabled, then the duplicate returned 409. The public HTML excluded the token and contact details.
+
+## Production verification for #23
+
+Use Node 22 and `npm ci`. Run `npm run check`, then run these separate checks locally as a non-root user.
+
+```sh
+python3 scripts/verify-intake-postgres.py supabase/intake.sql
+npx playwright install chromium --only-shell
+npm run test:browser
+```
+
+CI installs Chromium with `--with-deps`. The browser command builds with synthetic values overriding local service configuration, checks every file in `.next/static` for those literal markers and runs `next start` on loopback port 3197. The scan reports no values. It cannot detect transformed secrets or leaks in dynamic responses. Rebuild with normal settings before reusing the build.
+
+Chromium runs at 1280×900 and 360×800 with touch on the narrow viewport. Browser routes block external traffic and intercept API requests. The tests check failed extraction, manual entry, local draft restoration, the $1,725 example, keyboard and heading focus, horizontal overflow, opt-in storage in off and test modes, normal delivery acceptance and pending save and send controls. A simulated browser clock checks that intake survives 31 seconds and stops at 35 seconds. Delayed sharing uses explicit response gates. These checks do not exercise hosted services, inbox delivery, other browser engines or real devices.
+
+The mocked intake route admits a 4.9-second reservation and stops at 15 seconds without another attempt. Tests cover exact and excessive input sizes, untrusted forwarding headers, the model endpoint and one candidate. The spend regression reads the SQL slot count and guard window and uses the [documented rate and token assumptions](PROMPTS.md). Recheck provider sources when those change. The disposable PostgreSQL suite independently exercises the actual rolling limits and concurrency.
+
+
+Mocked delivery tests verify that creator authorization survives missing sender settings. The server saves the contact before evaluating delivery. Missing or mismatched test recipients stop after two database calls. Only the matching address reaches the simulated sender in test mode. A save-only request remains save-only after a configuration change. The browser build includes a synthetic `RESEND_TEST_RECIPIENT` marker alongside the other server settings.

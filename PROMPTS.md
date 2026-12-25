@@ -88,11 +88,11 @@ checks the PostgreSQL clock, and reserves one slot before calling Gemini. The ta
 holds only HMAC tags and reservation times. Expired rows are removed on the next
 reservation attempt. Three reservations per IP per ten minutes and twelve globally
 per rolling 24 hours plus a one-minute guard. A timeout or bad response consumes its
-slot. Upload timeout is 5 seconds, database timeout 3 seconds and inference timeout 10 seconds. No automatic
+slot. Upload timeout is 5 seconds, reservation timeout 15 seconds and inference timeout 10 seconds. The browser allows 35 seconds including transport. No automatic
 retry. Missing configuration or an unconfirmed reservation disables the paid call.
 
-At the 2026-12-23 standard text rates for `gemini-3.1-flash-lite`, even the model's
-full input and output token limits imply (1,048,576 × $0.25 + 65,536 × $1.50) /
+At the [standard text rates](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite) checked 2026-12-25 for `gemini-3.1-flash-lite`, even the model's
+full [input and output token limits](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) imply (1,048,576 × $0.25 + 65,536 × $1.50) /
 1,000,000 = $0.360448 per request. The rolling reservation ceiling is $4.325376 at
 these rates, before taxes. We request just one candidate with a 2,048-token output
 limit. No free quota is assumed. Recheck before changing model, pricing, retries,

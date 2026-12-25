@@ -1,3 +1,5 @@
+import type { DeliveryMode } from "./shared";
+
 type ReportRequest =
     | { path: ""; payload: object }
     | { path: "/email"; payload: object; emailToken: string };
@@ -13,6 +15,6 @@ export async function postReport(request: ReportRequest) {
             method: "POST", headers, cache: "no-store", redirect: "error",
             body: JSON.stringify(request.payload), signal: AbortSignal.timeout(timeout),
         });
-        return await response.json() as { state: string; url?: string; emailToken?: string };
+        return await response.json() as { state: string; url?: string; emailToken?: string; deliveryMode?: DeliveryMode };
     } catch { return { state: "unavailable" }; }
 }

@@ -20,7 +20,7 @@ export function Intake({ onLoad }: Props) {
         if (!text.trim() || active.current) return;
         const controller = new AbortController();
         active.current = controller;
-        const timer = setTimeout(() => controller.abort(), 20_000);
+        const timer = setTimeout(() => controller.abort(), 35_000);
         setError("");
         setPending(true);
         try {

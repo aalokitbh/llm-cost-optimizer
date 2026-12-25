@@ -37,3 +37,8 @@ Thumbs.db
 
 # Private development notes
 private/
+
+# Local verification
+__pycache__/
+test-results/
+playwright-report/

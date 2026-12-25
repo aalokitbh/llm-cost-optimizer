@@ -69,3 +69,15 @@ the baseline cost calculator.
 **Stuck on:** The paired assistant observed hosted Supabase response times of 5.5–9.4 seconds. The four-second cutoff caused report creation failures and unavailable public previews. Raised the deadline to 15 seconds per report RPC and verified the change locally with simulated delays. Database writes have no automatic retry.
 
 **Tomorrow:** Recheck the updated deadlines and creator authorization against the existing hosted setup. Inbox delivery remains pending an authorized sender and recipient.
+
+## Day 5 — 2026-12-25
+
+**Hours worked** — Pending personal time log.
+
+**Work completed** — For #23, reproduced a failed 4.9-second intake reservation and raised the reservation and browser deadlines to 15 and 35 seconds. Kept one attempt per stage and checked the $4.325376 rolling ceiling against the published Gemini text rates and model limits. Paused edits during saves and sends, improved focus and field contrast, and clarified public and private storage. Creator-only contact opt-in stays available in all three delivery modes. The server checks the test recipient before sending.
+
+**Local verification** — ESLint, TypeScript, 113 Vitest tests and the production build passed. All 10 Chromium cases passed across desktop and narrow mobile. The scan found no synthetic server markers in 13 client assets. Disposable PostgreSQL 18.6 admitted 12 of 36 concurrent global requests and three of 18 for one address. The expiry, access, snapshot and duplicate checks also passed. Added production browser verification to CI. See [TESTS.md](TESTS.md#production-verification-for-23).
+
+**Learned** — Pending personal reflection.
+
+**Stuck on** — Pending personal reflection. Hosted database latency, live extraction and inbox delivery remain unverified today. All service responses in the browser tests were simulated.

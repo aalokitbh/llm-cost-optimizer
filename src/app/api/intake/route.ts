@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     try {
         const ipHash = createHmac("sha256", INTAKE_IP_SECRET).update(ip).digest("hex");
         const reservation = await fetch(new URL("/rest/v1/rpc/reserve_intake", SUPABASE_URL), {
-            method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(3_000),
+            method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000),
             headers: { "Content-Type": "application/json", apikey: SUPABASE_SECRET_KEY },
             body: JSON.stringify({ ip_hash: ipHash }),
         });

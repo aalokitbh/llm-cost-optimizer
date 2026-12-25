@@ -101,10 +101,51 @@ describe("intake route with mocked network", () => {
         vi.stubEnv("INTAKE_IP_SECRET", "x".repeat(32));
     });
     afterEach(() => {
+        vi.restoreAllMocks();
         mockFetch.mockReset();
         vi.useRealTimers();
         vi.unstubAllGlobals();
         vi.unstubAllEnvs();
+    });
+
+    it.each([[4_900, 200], [15_001, 503]])("reserves once with %i ms latency", async (delay, status) => {
+        vi.useFakeTimers();
+        vi.spyOn(AbortSignal, "timeout").mockImplementation(ms => {
+            const controller = new AbortController();
+            setTimeout(() => controller.abort(), ms);
+            return controller.signal;
+        });
+        mockFetch.mockImplementationOnce((_, options) => new Promise((resolve, reject) => {
+            options?.signal?.addEventListener("abort", () => reject(new Error("timeout")));
+            setTimeout(() => resolve(Response.json("reserved")), delay);
+        })).mockResolvedValueOnce(Response.json(completion({ lines: [line] })));
+        const pending = POST(request(JSON.stringify({ text: "x".repeat(2000) }).padEnd(12288)));
+        await vi.advanceTimersByTimeAsync(4_899);
+        expect(mockFetch).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(delay - 4_899);
+        expect((await pending).status).toBe(status);
+        expect(mockFetch).toHaveBeenCalledTimes(status === 200 ? 2 : 1);
+    });
+
+    it("ignores spoofable headers without a trusted address", async () => {
+        const req = request();
+        req.headers.delete("x-vercel-forwarded-for");
+        req.headers.set("x-forwarded-for", "192.0.2.2");
+        expect((await POST(req)).status).toBe(503);
+        vi.stubEnv("VERCEL", undefined);
+        vi.stubEnv("NODE_ENV", "production");
+        expect((await POST(request())).status).toBe(503);
+        expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("bounds rolling Gemini text spend even at full model limits", () => {
+        const sql = readFileSync("supabase/intake.sql", "utf8");
+        expect(sql).toContain("reserved_at <= observed - interval '24 hours 1 minute'");
+        const slots = Number(sql.match(/from intake_private\.reservations\) >= (\d+) then/)?.[1]);
+        expect(slots).toBe(12);
+        const maximum = slots * (1_048_576 * 0.25 + 65_536 * 1.50) / 1_000_000;
+        expect(maximum).toBeLessThanOrEqual(5);
+        expect(readFileSync("PROMPTS.md", "utf8")).toContain("$" + maximum);
     });
 
     it("reserves using a pseudonym before a single provider call", async () => {
