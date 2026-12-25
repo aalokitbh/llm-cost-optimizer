@@ -72,12 +72,13 @@ the baseline cost calculator.
 
 ## Day 5 — 2026-12-25
 
-**Hours worked** — Pending personal time log.
+**Hours worked:** Pending personal time log.
 
-**Work completed** — For #23, reproduced a failed 4.9-second intake reservation and raised the reservation and browser deadlines to 15 and 35 seconds. Kept one attempt per stage and checked the $4.325376 rolling ceiling against the published Gemini text rates and model limits. Paused edits during saves and sends, improved focus and field contrast, and clarified public and private storage. Creator-only contact opt-in stays available in all three delivery modes. The server checks the test recipient before sending.
+**Shipped today:** For #23, raised the intake reservation and browser deadlines to 15 and 35 seconds, kept one attempt per stage and checked the $4.325376 rolling ceiling. Protected pending saves and sends, improved keyboard focus and field contrast, and kept creator-only contact opt-in available in all three delivery modes. Added [production browser checks](TESTS.md#production-verification-for-23) to CI. PR #25 merged into `main` at `692d6e1` with green CI.
+For [#24](TESTS.md#december-25-production-evidence-for-24), the paired assistant recorded [mobile PageSpeed scores](https://pagespeed.web.dev/analysis/https-tokenfold-rho-vercel-app/akju3ocxwhn0mbp2dd1d1v?form_factor=mobile) of 100/100/100 for Performance, Accessibility and Best Practices on the initial [Tokenfold homepage](https://tokenfold-rho.vercel.app). After production configuration, the paired assistant verified two public snapshots, Open Graph and Twitter tags, distinct 1200 × 630 PNGs, creator-only contact storage with the sender off and duplicate rejection.
 
-**Local verification** — ESLint, TypeScript, 113 Vitest tests and the production build passed. All 10 Chromium cases passed across desktop and narrow mobile. The scan found no synthetic server markers in 13 client assets. Disposable PostgreSQL 18.6 admitted 12 of 36 concurrent global requests and three of 18 for one address. The expiry, access, snapshot and duplicate checks also passed. Added production browser verification to CI. See [TESTS.md](TESTS.md#production-verification-for-23).
+**Learned:** Pending personal reflection.
 
-**Learned** — Pending personal reflection.
+**Stuck on:** Pending personal reflection. In the paired assistant’s live test, Gemini returned `economy` for “Good enough is fine.” The draft flagged quality as inferred and blocked calculation until review. Manually correcting the choice to `balanced` and confirming yielded $3.60 per month. The subsequent [#26 correction](TESTS.md#simulated-quality-review-for-26) was verified with simulated responses only.
 
-**Stuck on** — Pending personal reflection. Hosted database latency, live extraction and inbox delivery remain unverified today. All service responses in the browser tests were simulated.
+**Tomorrow:** Pending personal plan. Inbox delivery verification remains open in [#22](https://github.com/aalokitbh/llm-cost-optimizer/issues/22).

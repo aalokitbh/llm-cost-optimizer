@@ -56,10 +56,28 @@ The [December 25 live observation](PROMPTS.md#december-25-observation-for-issue-
 
 ### December 24 verification
 
-- **Hosted Supabase, paired assistant.** The migration succeeded. A synthetic lead was stored, duplicate prevention worked and private contact data stayed out of the public snapshot. The original four-second deadline caused creation and preview failures with observed responses of 5.5–9.4 seconds. Hosted verification of the PR #21 fixes remains pending.
+- **Hosted Supabase, paired assistant.** The migration succeeded. A synthetic lead was stored, duplicate prevention worked and private contact data stayed out of the public snapshot. The original four-second deadline caused creation and preview failures with observed responses of 5.5–9.4 seconds. Hosted verification of the PR #21 fixes was still pending on December 24.
 - **Isolated PostgreSQL 18.6.** The original M4 run passed intake and report checks, including role denials, 24 concurrent snapshot requests after two prior saves, and ten concurrent requests for the same report and recipient. Only one lead was saved.
 - **Local production build with simulated Supabase.** The initial image stream failed. After combining the annual caption into one text child, Twitterbot HTML included the trusted image URL and both sets of social tags. Monthly estimates of $4.74 and $18.96 produced different 1200 × 630 PNGs (29,172 and 32,798 bytes). An unknown UUID returned 404.
 - **Local PR #21 checks.** The production server used an in-memory fixture with a 5.5-second save and a 9.4-second read. Creation returned 201 in 5.572 seconds and the Twitterbot preview returned 200 in 9.504 seconds. Missing, invalid and wrong-report tokens returned 403 without an RPC. A valid token saved one synthetic lead with the sender disabled, then the duplicate returned 409. The public HTML excluded the token and contact details.
+
+## December 25 production evidence for #24
+
+The paired assistant reported these results for [Tokenfold](https://tokenfold-rho.vercel.app) on December 25, 2026. [PR #25](https://github.com/aalokitbh/llm-cost-optimizer/pull/25) merged into `main` at [`692d6e1`](https://github.com/aalokitbh/llm-cost-optimizer/commit/692d6e1) with green CI.
+
+The [mobile PageSpeed run](https://pagespeed.web.dev/analysis/https-tokenfold-rho-vercel-app/akju3ocxwhn0mbp2dd1d1v?form_factor=mobile) measured the **initial homepage** before production services were configured. All three scores exceeded the [#24 targets](https://github.com/aalokitbh/llm-cost-optimizer/issues/24).
+
+| Mobile Lighthouse category | Target | Score |
+| --- | ---: | ---: |
+| Performance | 85 | 100 |
+| Accessibility | 90 | 100 |
+| Best Practices | 90 | 100 |
+
+After production configuration, the paired assistant verified the following flows.
+
+- **Live Gemini intake.** The [Claude Sonnet 5.6 chat example](PROMPTS.md#december-25-observation-for-issue-26) came back with the correct model and volumes but inferred `economy` for “Good enough is fine.” Calculation was blocked while review was unchecked. Manually selecting `balanced` and confirming produced a $3.60 monthly baseline. The [simulated #26 fix](#simulated-quality-review-for-26) came later.
+- **Public reports.** Two public snapshots stored in Supabase opened successfully. Both included Open Graph (OG) and Twitter tags, and their 1200 × 630 PNGs differed.
+- **Contact storage.** With the Resend sender off, the creator-only form saved private contact details and rejected a duplicate. No email was sent. Inbox verification remains open in [#22](https://github.com/aalokitbh/llm-cost-optimizer/issues/22).
 
 ## Production verification for #23
 
@@ -77,5 +95,6 @@ Chromium runs at 1280×900 and 360×800 with touch on the narrow viewport. Brows
 
 The mocked intake route admits a 4.9-second reservation and stops at 15 seconds without another attempt. Tests cover exact and excessive input sizes, untrusted forwarding headers, the model endpoint and one candidate. The spend regression reads the SQL slot count and guard window and uses the [documented rate and token assumptions](PROMPTS.md). Recheck provider sources when those change. The disposable PostgreSQL suite independently exercises the actual rolling limits and concurrency.
 
-
 Mocked delivery tests verify that creator authorization survives missing sender settings. The server saves the contact before evaluating delivery. Missing or mismatched test recipients stop after two database calls. Only the matching address reaches the simulated sender in test mode. A save-only request remains save-only after a configuration change. The browser build includes a synthetic `RESEND_TEST_RECIPIENT` marker alongside the other server settings.
+
+For PR #25, the local run passed lint, TypeScript, 113 Vitest tests, the production build and 10 Chromium cases. The scan found no synthetic server markers in 13 client assets. Disposable PostgreSQL 18.6 admitted 12 of 36 concurrent global requests and three of 18 for one address. Expiry, access, snapshot and duplicate checks passed.

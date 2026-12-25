@@ -1,5 +1,7 @@
 # Tokenfold · LLM Cost Optimizer
 
+[Open the live calculator](https://tokenfold-rho.vercel.app)
+
 Tokenfold helps developers, founders and engineering teams estimate their LLM API spend and compare lower-cost configurations. Enter one or more workloads to see monthly costs, annual savings estimates and task-specific alternatives across six providers.
 
 ## Problem
@@ -62,6 +64,8 @@ Rolling hourly limits are 20 snapshots and five email attempts per IP, with thre
 
 ## Project status
 
-The calculator, reviewable intake and results screen are implemented. Hosted Supabase checks covered the reports migration, private lead storage, duplicate prevention and public snapshot privacy. The updated report deadlines and email authorization still need hosted verification. Real email delivery awaits an authorized test. Screenshots, the demo video and the live URL will be added after deployment.
+The [December 25 production checks](TESTS.md#december-25-production-evidence-for-24) covered revision `692d6e1`, including AI draft review, public reports, social previews and creator-only contact storage with email off. The initial homepage scored 100 for Performance, Accessibility and Best Practices on mobile.
+
+Check the quality choice before confirming an AI draft. In the live test, Gemini interpreted **Good enough is fine** as **Cheapest that works**. The [#26 correction](TESTS.md#simulated-quality-review-for-26) has been tested with simulated responses only. Inbox delivery remains pending in [#22](https://github.com/aalokitbh/llm-cost-optimizer/issues/22).
 
 See [architecture](ARCHITECTURE.md), [build log](BUILD_LOG.md) and [AI assistance notes](RETRO.md).
