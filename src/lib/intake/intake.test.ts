@@ -81,6 +81,25 @@ describe("reviewable workload extraction", () => {
         expect(result.inferred).toContain("quality");
     });
 
+    it.each([
+        "Do not choose:\nCheapest that works.",
+        "Do not choose\nCheapest that works.",
+        "Don't select:\r\nCheapest that works.",
+        "Never use\nCheapest that works.",
+    ])("keeps a frontier suggestion when a negation wraps across lines: %s", phrase => {
+        const frontier = { ...workload, quality: "frontier" };
+        const reply = completion({ lines: [{ workload: frontier, inferred: ["quality"] }] });
+        const [result] = readSuggestions(reply, `${text}. ${phrase}`);
+        expect(result.workload).toEqual(frontier);
+        expect(result.inferred).toContain("quality");
+    });
+
+    it("accepts a standalone label on a new line after an ordinary workload description", () => {
+        const input = `Do not batch requests. ${text}\nCheapest that works.`;
+        const [result] = readSuggestions(completion({ lines: [line] }), input);
+        expect(result.workload.quality).toBe("economy");
+    });
+
     it("marks a corrected quality even when the model omitted the flag and the enum appears literally", () => {
         const suggested = completion({ lines: [{ workload, inferred: [] }] });
         const [result] = readSuggestions(suggested, `${text}\nMust stay frontier`);

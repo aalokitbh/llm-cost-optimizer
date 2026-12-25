@@ -31,7 +31,10 @@ Run `python3 scripts/verify-intake-postgres.py supabase/intake.sql` separately a
 The [December 25 live observation](PROMPTS.md#december-25-observation-for-issue-26) predates this fix. These checks use simulated responses.
 
 - Vitest replays the exact #26 description through the intake route with a mocked reservation and an `economy` reply. It checks that the draft retains every other field, shows `balanced` and still requires review. Separate cases cover all three label mappings, missing inference flags, negation, questions, conflicting choices, invalid responses and multiple workloads.
+- Before the line-wrap fix, both `Do not choose:\nCheapest that works.` and `Do not choose\nCheapest that works.` changed a mocked `frontier` suggestion to `economy`. Both now keep `frontier`. A separate positive case confirms that a label on its own line still applies after an ordinary workload description.
 - On desktop and narrow mobile, `npm run test:browser` supplies a corrected API response. Chromium shows **Good enough is fine** with an **Inferred** marker and blocks unchecked calculation. Reloading keeps the choice and clears confirmation. Confirming produces the $3.60 monthly baseline. A separate failed-request test exercises the manual fallback.
+
+On December 25, the local #26 run passed lint, TypeScript, 132 Vitest tests, the production build and 12 Chromium cases. The scan found no synthetic server markers in 13 client assets.
 
 ### Browser checks on December 23
 
