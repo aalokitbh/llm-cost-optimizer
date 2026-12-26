@@ -50,6 +50,9 @@ test("failed intake leaves manual editing, reload and calculation available", as
     await expect(page.getByLabel("Requests / month")).toHaveValue("1234");
     await page.getByRole("button", { name: "Calculate savings" }).click();
     await expect(page.getByLabel("Estimated costs")).toContainText("$1.23");
+    await expect(page.getByText(/sign up for price drops/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Request a call with Meterline" })).toHaveCount(0);
+    await expect(page.getByLabel("Email", { exact: true })).toHaveCount(0);
 });
 
 test("a corrected quality still requires review before calculation", async ({ page }) => {
@@ -98,19 +101,41 @@ test("intake waits for all server stages then times out once", async ({ page }) 
 });
 
 const url = "https://example.invalid/reports/12345678-1234-4234-8234-123456789abc";
+
+test("routing comparison and call offer precede any public save", async ({ page }) => {
+    let saves = 0;
+    await page.route("**/api/reports", route => { saves++; return route.abort(); });
+    await example(page);
+    const comparison = page.locator(".routing-comparison");
+    await expect(comparison).toContainText("Claude Sonnet 5.6");
+    await expect(comparison).toContainText("30,000 easy requests");
+    await page.getByLabel("Easy share of balanced traffic").selectOption("30");
+    await expect(comparison).toContainText("45,000 easy requests");
+    await expect(comparison).toContainText("105,000 requests");
+    await expect(page.getByRole("heading", { name: "Request a call with Meterline" })).toBeVisible();
+    await page.getByRole("link", { name: "Review sharing options" }).click();
+    await expect(page.getByRole("region", { name: "Save and share" })).toContainText("Anyone with the link");
+    await expect(page.getByRole("button", { name: "Create public link" })).toBeVisible();
+    await expect(page.getByLabel("Email", { exact: true })).toHaveCount(0);
+    expect(saves).toBe(0);
+    await fits(page);
+});
+
 for (const deliveryMode of ["off", "test"]) {
     test(`creator can save details with ${deliveryMode} delivery`, async ({ page }) => {
         await example(page);
         await page.route("**/api/reports", route => route.fulfill({
             json: { state: "created", url, deliveryMode, emailToken: "mock" },
         }));
-        await page.route("**/api/reports/email", route => route.fulfill({
-            status: 503, json: { state: "sender_unavailable" },
-        }));
+        await page.route("**/api/reports/email", route => {
+            expect(route.request().postDataJSON()).toMatchObject({ deliveryMode, call: false, alert: false });
+            return route.fulfill({ status: 503, json: { state: "sender_unavailable" } });
+        });
         await page.getByText("Create public link").click();
         const off = deliveryMode === "off";
         await expect(page.getByText(off ? /Email is off/ : /Resend test sender/)).toBeVisible();
         await page.getByText(off ? "Save contact details (optional)" : "Email me this report").click();
+        await expect(page.getByRole("checkbox", { name: /Contact me about a call/ })).not.toBeChecked();
         await page.getByLabel("Email", { exact: true }).fill("test@example.invalid");
         await page.getByText(off ? "Save details only" : "Save details and request email").click();
         await expect(page.getByText(/Details saved. No email sent/)).toBeVisible();

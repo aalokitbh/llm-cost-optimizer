@@ -2,7 +2,7 @@ import type { DeliveryMode } from "./shared";
 
 type ReportRequest =
     | { path: ""; payload: object }
-    | { path: "/email"; payload: object; emailToken: string };
+    | { path: "/email"; payload: { deliveryMode: DeliveryMode; [field: string]: unknown }; emailToken: string };
 
 export async function postReport(request: ReportRequest) {
     const headers = new Headers({ "Content-Type": "application/json" });

@@ -1,5 +1,5 @@
 import { Share } from "./share";
-import { usd } from "../lib/reports/shared";
+import { offers, usd } from "../lib/reports/shared";
 import { levers, type Report, type Scenario } from "../lib/cost/optimize";
 import { taskNames } from "./editor";
 import { Icon } from "./art";
@@ -44,6 +44,7 @@ type Props = { sharing: boolean; setSharing: (pending: boolean) => void; report:
 export function Results({ sharing, setSharing, report, settings, onChange }: Props) {
     const largest = Math.max(0.000001, ...levers.map(key => Math.abs(report.savings[key])));
     const reduction = report.monthlyUsd ? 100 * report.saved / report.monthlyUsd : 0;
+    const eligible = offers(report.saved, report.monthlyUsd);
     return <div className="report">
         <section className="metrics" aria-label="Estimated costs" aria-live="polite">
             <div><span>Current monthly spend</span><strong>{usd(report.monthlyUsd)}</strong></div>
@@ -89,13 +90,18 @@ export function Results({ sharing, setSharing, report, settings, onChange }: Pro
                     This hypothetical discount stacks with eligible batch and cache rates.</small>
             </section>
         </div>
-        {report.saved > 1000 && <aside className="banner">
-            <h2>Explore committed pricing with Meterline</h2>
-            <p>At this volume, compare a capacity commitment against actual minimum usage. The 20% scenario is illustrative.</p>
-        </aside>}
-        {report.saved < 50 && <aside className="banner">
-            <h2>{report.saved === 0 ? "No savings found at this volume" : "A small change may be enough"}</h2>
-            <p>Potential savings are below $50 a month. Check migration costs before switching and revisit when prices change.</p>
+        {(eligible.call || eligible.alert) && <aside className="banner">
+            {eligible.call && <>
+                <h2>Request a call with Meterline</h2>
+                <p>Discuss how to route easy requests and how much capacity you can commit to each month.</p>
+            </>}
+            {eligible.alert && <>
+                <h2>{report.saved === 0 ? "No savings found at this volume" : report.saved < 50
+                    ? "Potential savings are under $50 a month" : "Your setup is already efficient at these rates"}</h2>
+                <p>Check migration costs before switching. You can sign up for price drops on your stack.</p>
+            </>}
+            <p>To register interest, first create a public link showing your models, volumes and costs.
+                Contact details are optional and stay private. <a href="#share-report">Review sharing options</a></p>
         </aside>}
         <h2 className="line-heading">Workload breakdown</h2>
         {report.lines.map((line, index) => <section className="panel card" key={index}>

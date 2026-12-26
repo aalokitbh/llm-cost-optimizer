@@ -14,7 +14,7 @@ const input = { settings: defaultScenario, lines: [{
     inputTokens: 2000, outputTokens: 100, prefixPercent: 50, batchPercent: 40,
     quality: "balanced", task: "chat",
 }] };
-const contact = { id, email: "Test@example.org", company: "Private Co" };
+const contact = { id, email: "Test@example.org", company: "Private Co", deliveryMode: "normal" } as const;
 const post = (body: unknown, token?: string) => new Request("https://untrusted.example", {
     method: "POST", body: JSON.stringify(body),
     headers: { "content-type": "application/json", "x-vercel-forwarded-for": "192.0.2.1",
@@ -289,12 +289,30 @@ it.each([
     if (allowed) expect(JSON.parse(mock.mock.calls[2][1].body).to).toEqual(["test@example.org"]);
 });
 
-it("honors save-only consent even if a sender becomes available", async () => {
-    vi.stubEnv("EMAIL_FROM", "");
+it("rejects missing and malformed delivery choices before storing a lead or sending", async () => {
     const token = await creatorToken();
-    vi.stubEnv("EMAIL_FROM", "sender@example.org");
+    for (const deliveryMode of [undefined, null, "", "other", "Normal", "normal ", false, 1, ["normal"], {}]) {
+        const response = await email(post({ ...contact, deliveryMode }, token));
+        expect(response.status).toBe(400);
+        expect(await response.json()).toEqual({ state: "invalid" });
+    }
+    expect(mock).not.toHaveBeenCalled();
+});
+
+const senders = { off: "", test: "onboarding@resend.dev", normal: "sender@example.org" };
+it.each([
+    ["off", "off"], ["off", "normal"], ["off", "test"],
+    ["normal", "off"], ["normal", "test"], ["test", "normal"], ["test", "off"],
+] as const)("only saves private details when %s was requested and the sender is %s", async (requested, current) => {
+    vi.stubEnv("EMAIL_FROM", senders[requested]);
+    vi.stubEnv("RESEND_TEST_RECIPIENT", contact.email);
+    const token = await creatorToken();
+    vi.stubEnv("EMAIL_FROM", senders[current]);
     mock.mockResolvedValueOnce(Response.json(snapshot(input))).mockResolvedValueOnce(Response.json("saved"));
-    const response = await email(post({ ...contact, deliveryMode: "off" }, token));
+    const response = await email(post({ ...contact, deliveryMode: requested }, token));
+    expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ state: "sender_unavailable" });
     expect(mock).toHaveBeenCalledTimes(2);
+    expect(mock.mock.calls[1][0].pathname).toBe("/rest/v1/rpc/request_report");
+    expect(JSON.parse(mock.mock.calls[1][1].body).contact.email).toBe(contact.email.toLowerCase());
 });
