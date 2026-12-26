@@ -4,16 +4,29 @@
 
 Tokenfold helps developers, founders and engineering teams estimate their LLM API spend and compare lower-cost configurations. Enter one or more workloads to see monthly costs, annual savings estimates and task-specific alternatives across six providers.
 
-## Problem
+## Walkthrough
 
-Many engineering teams rely on expensive frontier models for
-workloads of varying complexity. As usage grows, opportunities
-to reduce costs through model selection, prompt caching, batch
-processing, and intelligent routing are often overlooked.
+[Watch or download the silent demo](https://raw.githubusercontent.com/aalokitbh/llm-cost-optimizer/da458a2343ee8ce423796d0fb2e9924d155ec4de/docs/media/tokenfold.webm) · [Repository copy](docs/media/tokenfold.webm) · 36 seconds, WebM, 4.9 MiB
 
-LLM Cost Optimizer aims to make these opportunities measurable
-through transparent, deterministic cost calculations and
-evidence-backed model recommendations.
+The demo uses the built-in synthetic example in a local production build. It raises the easy share from 20% to 30%, enables the hypothetical commitment and reviews the sharing disclosure without publishing a report. The screenshots below show the starting assumptions. The live site may run an earlier revision.
+
+### 1. Separate chat from overnight tagging
+
+The sample uses 150,000 chat requests and 300,000 classification requests. Each line has its own quality floor, repeated prefix and tolerance for delay.
+
+![Tokenfold editor with two synthetic workloads and their token counts](docs/media/workloads.png)
+
+### 2. Check the savings by change
+
+With no commitment, the sample falls from $1,725.00 to an estimated $82.60 per month. Test any proposed switch on your own quality checks before relying on the estimate.
+
+![Monthly spend, estimated annual savings, contribution chart and scenario controls](docs/media/savings.png)
+
+### 3. Keep the current model for harder requests
+
+Routing 30,000 easy chats to Ministral while keeping 120,000 on Sonnet saves an estimated $170.44 per month against the same primary with batch and cache pricing. This comparison is separate from the combined plan.
+
+![Sonnet routing comparison and three alternative models with prices and trade-offs](docs/media/routing.png)
 
 ## Quick start
 
@@ -42,7 +55,7 @@ After calculating, choose **Create public link** to save the displayed scenario.
 
 The optional contact form is available only in the results view that created the link, including when email is off. The server signs the report ID with a separate message prefix using `REPORT_IP_SECRET`. Only the creation response includes this token. React keeps it in memory and sends it in the email request’s `Authorization` header. Reloading the page or changing the scenario clears it. Rotating the secret invalidates existing tokens. The public link remains readable. Keep authorization headers and request and response bodies out of logs.
 
-Submitting the form stores the address, optional company, role, spend band and selected preferences privately with the report. The creation response discloses one of three delivery modes before submission. Keep all sender settings server-only and restart after changing them.
+Submitting the form stores the address, optional company, role, spend band and selected preferences privately with the report. The creator sees the delivery mode before submission. Missing or malformed choices are rejected before storage. A valid choice that no longer matches the server saves details only. Keep all sender settings server-only and restart after changing them.
 
 - **Off** applies when `RESEND_API_KEY` or `EMAIL_FROM` is missing. **Save details only** records the contact without sending.
 - **Test** applies to `onboarding@resend.dev`, including display-name forms. Set `RESEND_TEST_RECIPIENT` to the single authorized test address. Only a trimmed, case-insensitive exact match can receive mail. An unset or different recipient saves details only. The server never returns the configured address.
@@ -66,6 +79,8 @@ Rolling hourly limits are 20 snapshots and five email attempts per IP, with thre
 
 The [December 25 production checks](TESTS.md#december-25-production-evidence-for-24) covered revision `692d6e1`, including AI draft review, public reports, social previews and creator-only contact storage with email off. The initial homepage scored 100 for Performance, Accessibility and Best Practices on mobile.
 
+The [December 25 mobile audit for `5bc51cd`](https://pagespeed.web.dev/analysis/https-tokenfold-rho-vercel-app/e2ssr0jqu0hr9cm6l3m281?form_factor=mobile) scored **91 Performance, 100 Accessibility and 100 Best Practices**. Neither run measures this feature branch.
+
 Check the quality choice before confirming an AI draft. In the live test, Gemini interpreted **Good enough is fine** as **Cheapest that works**. The [#26 correction](TESTS.md#simulated-quality-review-for-26) has been tested with simulated responses only. Inbox delivery remains pending in [#22](https://github.com/aalokitbh/llm-cost-optimizer/issues/22).
 
-See [architecture](ARCHITECTURE.md), [build log](BUILD_LOG.md) and [AI assistance notes](RETRO.md).
+See [architecture](ARCHITECTURE.md), [build log](BUILD_LOG.md), [AI assistance notes](RETRO.md), [landing copy](LANDING_COPY.md), [launch plan](GTM.md), [unit economics](UNIT_ECONOMICS.md) and [metrics](METRICS.md). The business figures are planning assumptions. Customer conversations and personal self-assessment are outstanding.

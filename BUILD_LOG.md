@@ -41,7 +41,7 @@ the baseline cost calculator.
 
 ## Day 3 — 2026-12-23
 
-**Hours worked:** Pending personal time log. Automated execution time is excluded.
+**Hours worked:** 5
 
 **Shipped today:** Expanded the catalogue, built the monthly baseline and optimization engine, and added the Tokenfold editor and results dashboard. Added an optional AI intake route with editable suggestions, a required review step and a manual fallback. Browser checks covered unconfigured intake and a separate synthetic success response. Later live tests exposed an intake failure tracked in #17.
 
@@ -60,7 +60,7 @@ the baseline cost calculator.
 
 ## Day 4 — 2026-12-24
 
-**Hours worked:** Pending personal time log.
+**Hours worked:** 7
 
 **Shipped today:** Implemented public report snapshots, savings cards, optional private lead capture and backend email requests for #19 and #20. The paired assistant successfully applied the reports migration to hosted Supabase, stored a synthetic lead, confirmed duplicate prevention and verified that the public snapshot excluded private contact data. For PR #21, added creator-only email authorization and longer report deadlines. Local lint, type checks, all 103 tests and the production build passed. [Verification notes](TESTS.md#report-sharing-and-email) distinguish the local simulations from the hosted checks.
 
@@ -72,7 +72,7 @@ the baseline cost calculator.
 
 ## Day 5 — 2026-12-25
 
-**Hours worked:** Pending personal time log.
+**Hours worked:** 7
 
 **Shipped today:** For #23, raised the intake reservation and browser deadlines to 15 and 35 seconds, kept one attempt per stage and checked the $4.325376 rolling ceiling. Protected pending saves and sends, improved keyboard focus and field contrast, and kept creator-only contact opt-in available in all three delivery modes. Added [production browser checks](TESTS.md#production-verification-for-23) to CI. PR #25 merged into `main` at `692d6e1` with green CI.
 For [#24](TESTS.md#december-25-production-evidence-for-24), the paired assistant recorded [mobile PageSpeed scores](https://pagespeed.web.dev/analysis/https-tokenfold-rho-vercel-app/akju3ocxwhn0mbp2dd1d1v?form_factor=mobile) of 100/100/100 for Performance, Accessibility and Best Practices on the initial [Tokenfold homepage](https://tokenfold-rho.vercel.app). After production configuration, the paired assistant verified two public snapshots, Open Graph and Twitter tags, distinct 1200 × 630 PNGs, creator-only contact storage with the sender off and duplicate rejection.
@@ -82,3 +82,17 @@ For [#24](TESTS.md#december-25-production-evidence-for-24), the paired assistant
 **Stuck on:** Pending personal reflection. In the paired assistant’s live test, Gemini returned `economy` for “Good enough is fine.” The draft flagged quality as inferred and blocked calculation until review. Manually correcting the choice to `balanced` and confirming yielded $3.60 per month. The subsequent [#26 correction](TESTS.md#simulated-quality-review-for-26) was verified with simulated responses only.
 
 **Tomorrow:** Pending personal plan. Inbox delivery verification remains open in [#22](https://github.com/aalokitbh/llm-cost-optimizer/issues/22).
+
+## Day 6 — 2026-12-26
+
+**Hours worked:** Pending personal time log.
+
+**Shipped today:** On `feat/submission-readiness`, Codex checked the supplied launch drafts and recalculated the acquisition funnel for #28. For #29, it added a separate estimate that keeps harder requests on the current model, required explicit delivery choices and surfaced optional offers before public sharing. It checked prices and tiers against the repository evidence, updated the technical documentation and recorded a [synthetic browser walkthrough](README.md#walkthrough) for #30. Local checks passed lint, type checking, 143 unit tests, the production build, 14 Chromium cases and isolated PostgreSQL checks.
+
+The paired assistant separately verified baseline `5bc51cd` with 132 unit tests, 6,480 additional in-memory scenarios and two existing synthetic production reports with their preview images. The [December 25 mobile audit](https://pagespeed.web.dev/analysis/https-tokenfold-rho-vercel-app/e2ssr0jqu0hr9cm6l3m281?form_factor=mobile) scored 91 for Performance and 100 each for Accessibility and Best Practices on that baseline. See [verification scope](TESTS.md#december-26-evidence).
+
+**Learned:** Pending personal reflection.
+
+**Stuck on:** A paired-assistant test of the previous version showed an omitted delivery mode reaching a mocked sender. The regression now rejects that input before storage. General inbox delivery remains unverified. The catalogue has evidence for only two independent DeepSeek endpoints. Three real customer conversations, the developer’s personal retrospective and the Day 6 time log remain outstanding.
+
+**Tomorrow:** Pending personal plan. The developer retains the review and submission decision.

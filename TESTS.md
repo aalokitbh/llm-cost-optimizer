@@ -72,11 +72,13 @@ The paired assistant reported these results for [Tokenfold](https://tokenfold-rh
 
 The [mobile PageSpeed run](https://pagespeed.web.dev/analysis/https-tokenfold-rho-vercel-app/akju3ocxwhn0mbp2dd1d1v?form_factor=mobile) measured the **initial homepage** before production services were configured. All three scores exceeded the [#24 targets](https://github.com/aalokitbh/llm-cost-optimizer/issues/24).
 
-| Mobile Lighthouse category | Target | Score |
-| --- | ---: | ---: |
-| Performance | 85 | 100 |
-| Accessibility | 90 | 100 |
-| Best Practices | 90 | 100 |
+The paired assistant also supplied the [December 25 mobile audit for `5bc51cd`](https://pagespeed.web.dev/analysis/https-tokenfold-rho-vercel-app/e2ssr0jqu0hr9cm6l3m281?form_factor=mobile). Both runs precede the submission branch.
+
+| Mobile Lighthouse category | Target | Initial homepage | `5bc51cd` |
+| --- | ---: | ---: | ---: |
+| Performance | 85 | 100 | 91 |
+| Accessibility | 90 | 100 | 100 |
+| Best Practices | 90 | 100 | 100 |
 
 After production configuration, the paired assistant verified the following flows.
 
@@ -107,6 +109,12 @@ The mocked intake route admits a 4.9-second reservation and stops at 15 seconds 
 Mocked delivery tests verify that creator authorization survives missing sender settings. An absent or malformed delivery mode fails before any database call. After checking the mode, contact and offer eligibility, the server reserves the lead before evaluating the current sender. Missing or mismatched test recipients stop after two database calls. Only the matching address reaches the simulated sender in test mode. Every stale pairing of off, test and normal saves only. An explicit off choice also saves privately when the sender remains off. The browser build includes a synthetic `RESEND_TEST_RECIPIENT` marker alongside the other server settings.
 
 For PR #25, the local run passed lint, TypeScript, 113 Vitest tests, the production build and 10 Chromium cases. The scan found no synthetic server markers in 13 client assets. Disposable PostgreSQL 18.6 admitted 12 of 36 concurrent global requests and three of 18 for one address. Expiry, access, snapshot and duplicate checks passed.
+
+## December 26 evidence
+
+The paired assistant checked baseline `5bc51cd` and reported passing lint, type checks and 132 unit cases. An additional 6,480 in-memory scenarios across 20 models reconciled totals to component savings. These were one-off checks outside the checked-in test count. Both existing synthetic production report pages and their distinct 1200 × 630 PNGs served successfully. [Main CI](https://github.com/aalokitbh/llm-cost-optimizer/actions/runs/51755272719) passed at that revision.
+
+Codex ran the submission branch locally with Node 22.24.0. The rate audit compared the 20 catalogue entries, both DeepSeek schedules and all 120 task placements with the local evidence files. It preserved the December 23 source dates. The browser walkthrough used a local production server with external and API requests blocked. Chromium played the 1360 × 850 WebM through 35.6 seconds with zero audio tracks. These checks provide no new live provider or deployment evidence.
 
 ## Case inventory
 
