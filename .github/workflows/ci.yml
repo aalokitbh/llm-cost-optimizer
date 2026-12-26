@@ -4,7 +4,8 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    # Run the same checks on the submission candidate before a PR is opened.
+    branches: [main, feat/submission-readiness]
 
 permissions:
   contents: read
