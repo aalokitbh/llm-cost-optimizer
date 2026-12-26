@@ -1,6 +1,6 @@
 # Automated checks
 
-Run `npm test` for the Vitest suite or `npm run check` to include ESLint, TypeScript and the production build. Run individual files with `npm test -- <path>`.
+Run `npm test` for the Vitest suite or `npm run check` to include ESLint, TypeScript and the production build. Run individual files with `npm test -- <path>`. The [case inventory](#case-inventory) lists every Vitest case by file, including parameterized inputs, plus all browser and database checks. Use `npm test -- --reporter=verbose` to see individual outcomes.
 
 | File | Scenarios |
 | --- | --- |
@@ -13,6 +13,8 @@ The hand calculation uses 1,000 requests with 800 input and 200 output tokens at
 ### Optimization
 
 Run `npm test -- src/lib/cost/optimize.test.ts`. The suite covers evidence fields and rate sanity, prompt bands, peak and off-peak scenarios, model limits, cache fill/read and batch arithmetic, ineligible prefixes, block rounding, full batch coverage near the safe integer limit and exclusive discounts, repricing after replacement, a higher list price with a cheaper net result, routing and quality floors, unavailable affordable upgrades, reconciliation across every model and invalid settings.
+
+The separate routing case retains 800 Sonnet requests and moves 200 to Haiku. Repricing with eligible batch and cache gives $2.864 × 0.8 + $0.1464 × 0.2 = $2.32048, saving $0.54352 against Sonnet alone. The test independently totals the combined plan with its chosen primary and 20% commitment to catch double counting. Other cases exercise rounded splits, tier and size limits, and no cheaper route.
 
 ### Workload editor
 
@@ -82,6 +84,10 @@ After production configuration, the paired assistant verified the following flow
 - **Public reports.** Two public snapshots stored in Supabase opened successfully. Both included Open Graph (OG) and Twitter tags, and their 1200 × 630 PNGs differed.
 - **Contact storage.** With the Resend sender off, the creator-only form saved private contact details and rejected a duplicate. No email was sent. Inbox verification remains open in [#22](https://github.com/aalokitbh/llm-cost-optimizer/issues/22).
 
+## Delivery consent regression for #29
+
+On December 26 the paired assistant reproduced the bug on `5bc51cd`. Omitting the mode returned 202 and caused one mocked provider call. No live email was sent. The regression checks for 400 and zero downstream calls on omission or malformed choices. A valid but stale choice returns the saved-without-sending state. The public link remains usable.
+
 ## Production verification for #23
 
 Use Node 22 and `npm ci`. Run `npm run check`, then run these separate checks locally as a non-root user.
@@ -98,6 +104,230 @@ Chromium runs at 1280×900 and 360×800 with touch on the narrow viewport. Brows
 
 The mocked intake route admits a 4.9-second reservation and stops at 15 seconds without another attempt. Tests cover exact and excessive input sizes, untrusted forwarding headers, the model endpoint and one candidate. The spend regression reads the SQL slot count and guard window and uses the [documented rate and token assumptions](PROMPTS.md). Recheck provider sources when those change. The disposable PostgreSQL suite independently exercises the actual rolling limits and concurrency.
 
-Mocked delivery tests verify that creator authorization survives missing sender settings. The server saves the contact before evaluating delivery. Missing or mismatched test recipients stop after two database calls. Only the matching address reaches the simulated sender in test mode. A save-only request remains save-only after a configuration change. The browser build includes a synthetic `RESEND_TEST_RECIPIENT` marker alongside the other server settings.
+Mocked delivery tests verify that creator authorization survives missing sender settings. An absent or malformed delivery mode fails before any database call. After checking the mode, contact and offer eligibility, the server reserves the lead before evaluating the current sender. Missing or mismatched test recipients stop after two database calls. Only the matching address reaches the simulated sender in test mode. Every stale pairing of off, test and normal saves only. An explicit off choice also saves privately when the sender remains off. The browser build includes a synthetic `RESEND_TEST_RECIPIENT` marker alongside the other server settings.
 
 For PR #25, the local run passed lint, TypeScript, 113 Vitest tests, the production build and 10 Chromium cases. The scan found no synthetic server markers in 13 client assets. Disposable PostgreSQL 18.6 admitted 12 of 36 concurrent global requests and three of 18 for one address. Expiry, access, snapshot and duplicate checks passed.
+
+## Case inventory
+
+### Vitest
+
+143 cases across seven files. Values such as addresses and provider responses below are synthetic.
+
+<details>
+<summary>src/lib/cost/baseline.test.ts (16)</summary>
+
+Run `npm test -- src/lib/cost/baseline.test.ts`.
+
+- `uses standard input and output rates without applying discounts`
+- `sums workloads before rounding or annualizing`
+- `allows zero traffic and the boundaries of each percentage`
+- `rejects invalid fields {"provider":"Unknown"}`
+- `rejects invalid fields {"modelId":""}`
+- `rejects invalid fields {"requestsPerMonth":-1}`
+- `rejects invalid fields {"requestsPerMonth":9007199254740991}`
+- `rejects invalid fields {"inputTokens":1.5}`
+- `rejects invalid fields {"outputTokens":null}`
+- `rejects invalid fields {"outputTokens":"9"}`
+- `rejects invalid fields {"quality":"invalid"}`
+- `rejects invalid fields {"prefixPercent":-0.5}`
+- `rejects invalid fields {"batchPercent":100.1}`
+- `rejects invalid fields {"task":"unknown"}`
+- `rejects invalid fields {"extra":"not a workload field"}`
+- `rejects empty, sparse and oversized lists`
+
+</details>
+
+<details>
+<summary>src/lib/cost/optimize.test.ts (19)</summary>
+
+Run `npm test -- src/lib/cost/optimize.test.ts`.
+
+- `covers six providers with traceable prices and task tiers`
+- `applies prompt bands per request with inclusive lower boundaries`
+- `switches the DeepSeek schedule for baseline and alternatives together`
+- `rejects usage over the model limit and excludes ineligible alternatives`
+- `retains Sonnet on hard traffic and never adds this alternative to combined savings`
+- `rounds the chosen share down and reprices each group independently`
+- `skips empty splits, unmet quality floors, frontier and economy workloads`
+- `keeps a cheaper cached incumbent and reports zero when no budget model fits`
+- `applies batch first and prices cached traffic once at the applicable rate`
+- `keeps a fully batchable safe-integer volume intact`
+- `excludes ineligible, cold or uneconomic cache scenarios`
+- `uses complete Mistral blocks and never discounts the same requests twice`
+- `uses only the replacement's rates and applies the 20% credit last`
+- `accounts for a higher base price when the net cost is cheaper`
+- `limits the easy route and respects a hard frontier requirement`
+- `avoids routing for floating-point noise alone`
+- `flags an unmet quality floor without inventing a saving`
+- `reconciles every delta across providers, mixed traffic and idle lines`
+- `rejects invalid scenario settings`
+
+</details>
+
+<details>
+<summary>src/lib/cost/token-cost.test.ts (15)</summary>
+
+Run `npm test -- src/lib/cost/token-cost.test.ts`.
+
+- `calculates the cost of 250,000 tokens correctly`
+- `returns zero for zero tokens`
+- `returns zero for an explicitly zero price`
+- `rejects invalid token count: -1`
+- `rejects invalid token count: 1.5`
+- `rejects invalid token count: NaN`
+- `rejects invalid token count: Infinity`
+- `rejects invalid token count: 9007199254740992`
+- `rejects invalid price: -1`
+- `rejects invalid price: NaN`
+- `rejects invalid price: Infinity`
+- `rejects invalid price: -Infinity`
+- `preserves precision for very small token costs`
+- `avoids intermediate multiplication overflow`
+- `rejects a calculated cost that exceeds the numeric range`
+
+</details>
+
+<details>
+<summary>src/lib/draft.test.ts (5)</summary>
+
+Run `npm test -- src/lib/draft.test.ts`.
+
+- `preserves incomplete fields and inferred labels across a reload`
+- `requires explicit numbers even when zero is allowed`
+- `rejects damaged or oversized saved data`
+- `rejects stale selections and shares outside the visible slider`
+- `calculates both sample workloads from the catalogue`
+
+</details>
+
+<details>
+<summary>src/lib/intake/intake.test.ts (48)</summary>
+
+Run `npm test -- src/lib/intake/intake.test.ts`.
+
+- `keeps the documented prompt and schema in sync with the request`
+- `keeps nested array limits out of Gemini's grammar and enforces them on review`
+- `keeps explicit flags and marks values absent from the description`
+- `flags omitted fields even if the model claims everything was explicit`
+- `preserves the explicit label 'Must stay frontier' when the suggestion disagrees`
+- `preserves the explicit label 'Good enough is fine' when the suggestion disagrees`
+- `preserves the explicit label 'Cheapest that works' when the suggestion disagrees`
+- `leaves the suggestion for review on ambiguous input 'Do not choose Cheapest that works.'`
+- `leaves the suggestion for review on ambiguous input 'Must stay frontier is not required.'`
+- `leaves the suggestion for review on ambiguous input 'Cheapest that works?'`
+- `leaves the suggestion for review on ambiguous input 'Must stay frontier. Cheapest that works.'`
+- `leaves the suggestion for review on ambiguous input 'Cheapest that works. Or maybe Must stay frontier.'`
+- `leaves the suggestion for review on ambiguous input 'Cheapest that works. Actually, use frontier.'`
+- `leaves the suggestion for review on ambiguous input 'Cheapest that works. Do not use Cheapest that works.'`
+- `keeps a frontier suggestion when a negation wraps across lines: Do not choose:\nCheapest that works.`
+- `keeps a frontier suggestion when a negation wraps across lines: Do not choose\nCheapest that works.`
+- `keeps a frontier suggestion when a negation wraps across lines: Don't select:\nCheapest that works.`
+- `keeps a frontier suggestion when a negation wraps across lines: Never use\nCheapest that works.`
+- `accepts a standalone label on a new line after an ordinary workload description`
+- `marks a corrected quality even when the model omitted the flag and the enum appears literally`
+- `does not apply one standalone preference across workloads`
+- `rejects an invalid suggestion before considering an explicit label`
+- `rejects all lines on unknown model`
+- `rejects all lines on negative requests`
+- `rejects all lines on range violation`
+- `rejects all lines on invented price`
+- `rejects all lines on unknown inferred key`
+- `rejects all lines on duplicate inferred key`
+- `rejects all lines on missing inferred metadata`
+- `preserves every generated line for review even without inference flags`
+- `rejects truncated, blocked, empty and oversized responses`
+- `reserves once with 4900 ms latency`
+- `reserves once with 15001 ms latency`
+- `ignores spoofable headers without a trusted address`
+- `bounds rolling Gemini text spend even at full model limits`
+- `reserves using a pseudonym before a single provider call`
+- `keeps the #26 chat workload balanced and reviewable after a mocked economy suggestion`
+- `cancels a stalled upload without reserving a slot`
+- `fails before reservation on empty, malformed or oversized input`
+- `fails closed without trusted IP or configuration`
+- `skips Gemini on reservation result budget`
+- `skips Gemini on reservation result ip_limit`
+- `skips Gemini on reservation result unexpected`
+- `never forwards a database error to the user or proceeds to Gemini`
+- `does not retry an ambiguous timeout`
+- `redacts an upstream HTTP 400 and avoids retries`
+- `redacts an upstream HTTP 503 and avoids retries`
+- `offers a manual fallback for invalid provider responses`
+
+</details>
+
+<details>
+<summary>src/lib/pricing/catalogue.test.ts (7)</summary>
+
+Run `npm test -- src/lib/pricing/catalogue.test.ts`.
+
+- `returns pricing for a supported model`
+- `returns undefined for an unknown provider`
+- `returns undefined for an unknown model`
+- `returns undefined for empty identifiers`
+- `requires an exact model identifier match`
+- `contains unique provider and model combinations`
+- `contains valid standard token prices`
+
+</details>
+
+<details>
+<summary>src/lib/reports/reports.test.ts (33)</summary>
+
+Run `npm test -- src/lib/reports/reports.test.ts`.
+
+- `reprices valid lines and publishes only snapshot fields`
+- `denies missing, malformed, forged and report-mismatched tokens before any lookup`
+- `rejects signatures from another server secret`
+- `keeps email authorization out of the public page and social metadata`
+- `keeps the email token in the authorization header of the email POST only`
+- `allows the creator to request delivery once without forwarding the signature`
+- `rejects forged, malformed and oversized inputs before storage`
+- `restricts opt-ins using stored savings`
+- `blocks delivery on limit`
+- `blocks delivery on duplicate`
+- `blocks delivery on unexpected`
+- `blocks delivery on outage`
+- `reports accepted without exposing contacts`
+- `reports failed without exposing contacts`
+- `reports sender_unavailable without exposing contacts`
+- `allows observed Supabase latency for creation and public previews`
+- `bounds each email RPC separately and keeps the sender deadline`
+- `does not retry save_report or send after its timeout`
+- `does not retry request_report or send after its timeout`
+- `gives the browser time for upload, sequential work and transport, with no retry`
+- `keeps creator access and discloses disabled delivery without RESEND_API_KEY`
+- `keeps creator access and discloses disabled delivery without EMAIL_FROM`
+- `restricts test delivery from onboarding@resend.dev to undefined`
+- `restricts test delivery from Tokenfold <Onboarding@Resend.dev> to other@example.org`
+- `restricts test delivery from onboarding@resend.dev to  TEST@example.org`
+- `rejects missing and malformed delivery choices before storing a lead or sending`
+- `only saves private details when off was requested and the sender is off`
+- `only saves private details when off was requested and the sender is normal`
+- `only saves private details when off was requested and the sender is test`
+- `only saves private details when normal was requested and the sender is off`
+- `only saves private details when normal was requested and the sender is test`
+- `only saves private details when test was requested and the sender is normal`
+- `only saves private details when test was requested and the sender is off`
+
+</details>
+
+### Playwright and client assets
+
+Run `npm run test:browser`. The entry point `scripts/browser.mjs` builds with synthetic server markers, scans the static assets and launches `e2e/calculator.pw.ts` using `playwright.config.ts`. Each of these seven cases runs on desktop and mobile.
+
+1. Failed intake preserves manual editing, focus, reload, cost calculation and the low-savings offer.
+2. Corrected draft quality still requires explicit review after reload.
+3. A stalled intake waits through 31 seconds and stops once at 35 seconds.
+4. The incumbent comparison updates with the easy share. The call invitation leads to the disclosure without publishing a report.
+5. Off mode saves only, defaults to no call or alert and retains the public URL.
+6. Test mode discloses recipient restrictions, sends the explicit mode and retains the link after simulated save-only handling.
+7. Pending creation and delivery prevent scenario changes or edits. Simulated normal acceptance preserves the link.
+
+### Isolated PostgreSQL
+
+Run `python3 scripts/verify-intake-postgres.py supabase/intake.sql`. The runner creates and removes a private cluster. The second file runs inside it.
+
+- `scripts/verify-intake-postgres.py` checks socket isolation, role restrictions, invalid tags, isolation levels, races at both limits, safe intake migration reapplication and rolling expiry boundaries.
+- `scripts/report_checks.py` checks report RLS, table and RPC permissions, distinct UUIDs, unchanged snapshots after lead capture, stored preference, concurrent duplicates, per-recipient and per-IP quotas, expiry and permanent duplicate suppression.
