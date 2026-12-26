@@ -51,7 +51,7 @@ export default async function PublicReport({ params }: Props) {
         <section className="panel card"><h2>Assumptions</h2>
             <p>Standard uncached baseline in USD. Constant usage for 12 months. Estimates use prices at calculation time.</p>
             <p>{s.hitPercent}% cache hits after initial write · {s.routePercent}% easy balanced requests ·
-                DeepSeek {s.offPeak ? "off-peak" : "peak"} pricing · {s.committed ? "20% hypothetical Meterline discount" : "No commitment discount"}</p>
+                DeepSeek {s.offPeak ? "off-peak" : "peak"} pricing · {s.committed ? "Hypothetical 20% off applicable list prices with Meterline, stacking with eligible batch and cache rates" : "No commitment discount"}</p>
         </section>
     </main>;
 }

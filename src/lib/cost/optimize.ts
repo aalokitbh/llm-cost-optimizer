@@ -63,6 +63,28 @@ export function quote(w: Workload, model: ModelPricing, settings: Scenario, n = 
 }
 
 type BaselineLine = ReturnType<typeof calculateBaseline>["lines"][number];
+type Quote = ReturnType<typeof quote>;
+
+// Measure routing alone against the same primary with batch/cache already priced.
+// Each group gets its own whole-request counts and initial cache writes.
+function compareRouting(w: Workload, primary: Quote, candidates: Quote[], settings: Scenario) {
+    const easy = portion(w.requestsPerMonth, settings.routePercent);
+    const retained = w.requestsPerMonth - easy;
+    if (w.quality !== "balanced" || primary.tier < minTier.balanced || !easy || !retained) return null;
+
+    const retainedCost = quote(w, primary.model, settings, retained).cost;
+    let cost = primary.cost;
+    let route: ModelPricing | undefined;
+    for (const option of candidates) {
+        if (option.tier !== 1) continue;
+        const total = retainedCost + quote(w, option.model, settings, easy).cost;
+        if (cheaper(total, cost)) {
+            route = option.model;
+            cost = total;
+        }
+    }
+    return { route, easy, retained, before: primary.cost, cost, saved: primary.cost - cost };
+}
 
 function optimizeLine(base: BaselineLine, settings: Scenario) {
     const { workload: w, model: current, monthlyUsd } = base;
@@ -78,24 +100,10 @@ function optimizeLine(base: BaselineLine, settings: Scenario) {
     const chosen = best && (cheaper(best.cost, incumbent.cost) ||
         (incumbent.tier < floor && best.cost <= incumbent.cost)) ? best : incumbent;
     const meetsQuality = chosen.tier >= floor;
-    let afterRouting = chosen.cost;
-    let route: ModelPricing | undefined;
-    const easy = portion(w.requestsPerMonth, settings.routePercent);
-
-    // Only simulate relaxing balanced for a separately verified easy subset.
-    // Frontier is a hard floor. Economy already searches across all tiers.
-    if (meetsQuality && w.quality === "balanced" && easy > 0 && easy < w.requestsPerMonth) {
-        const retained = quote(w, chosen.model, settings, w.requestsPerMonth - easy).cost;
-        for (const option of candidates) {
-            if (option.tier !== 1) continue;
-            const total = retained + quote(w, option.model, settings, easy).cost;
-            if (cheaper(total, afterRouting)) {
-                route = option.model;
-                afterRouting = total;
-            }
-        }
-    }
-
+    const incumbentRouting = compareRouting(w, incumbent, candidates, settings);
+    // Only the split on the chosen primary contributes to the combined plan.
+    const combined = chosen === incumbent ? incumbentRouting : compareRouting(w, chosen, candidates, settings);
+    const afterRouting = combined?.cost ?? chosen.cost;
     const potentialCredit = afterRouting * 0.20;
     const savings: Savings = {
         model: monthlyUsd - chosen.list,
@@ -106,8 +114,8 @@ function optimizeLine(base: BaselineLine, settings: Scenario) {
     };
     const optimized = afterRouting - savings.commitment;
     const alternatives = eligible.filter(option => option.model !== current).slice(0, 3);
-    return { ...base, chosen, meetsQuality, route, alternatives, potentialCredit,
-        routedRequests: route ? easy : 0, optimized, savings, saved: monthlyUsd - optimized };
+    return { ...base, chosen, meetsQuality, incumbentRouting, route: combined?.route, alternatives, potentialCredit,
+        routedRequests: combined?.route ? combined.easy : 0, optimized, savings, saved: monthlyUsd - optimized };
 }
 
 export function optimize(value: unknown, settings: Scenario = defaultScenario) {

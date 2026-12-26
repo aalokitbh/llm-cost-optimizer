@@ -55,6 +55,58 @@ describe("rate cards", () => {
     });
 });
 
+describe("routing against the current model", () => {
+    it("retains Sonnet on hard traffic and never adds this alternative to combined savings", () => {
+        const report = optimize([w], { ...defaultScenario, committed: true });
+        const line = report.lines[0];
+        const split = line.incumbentRouting!;
+        expect(line.chosen.model).not.toBe(sonnet);
+        expect(split.route?.modelId).toBe("claude-haiku-5-5");
+        expect(split.retained).toBe(800);
+        expect(split.easy).toBe(200);
+        // Each group is batch/cache eligible. Sonnet costs $2.864 per thousand,
+        // Haiku $0.1464. Compare before any hypothetical commitment.
+        expect(split.before).toBeCloseTo(2.864, 12);
+        expect(split.cost).toBeCloseTo(0.8 * 2.864 + 0.2 * 0.1464, 12);
+        expect(split.saved).toBeCloseTo(0.54352, 12);
+        const combined = quote(w, line.chosen.model, defaultScenario, 800).cost
+            + quote(w, line.route!, defaultScenario, 200).cost;
+        expect(report.savings.routing).toBeCloseTo(line.chosen.cost - combined, 12);
+        expect(report.optimized).toBeCloseTo(combined * 0.8, 12);
+        expect(report.saved).toBeCloseTo(report.monthlyUsd - combined * 0.8, 12);
+    });
+
+    it("rounds the chosen share down and reprices each group independently", () => {
+        const usage = { ...w, requestsPerMonth: 17 };
+        const settings = { ...defaultScenario, routePercent: 30 };
+        const split = optimize([usage], settings).lines[0].incumbentRouting!;
+        expect(split.easy).toBe(5);
+        expect(split.retained).toBe(12);
+        expect(split.cost).toBeCloseTo(quote(usage, sonnet, settings, 12).cost
+            + quote(usage, split.route!, settings, 5).cost, 12);
+    });
+
+    it("skips empty splits, unmet quality floors, frontier and economy workloads", () => {
+        for (const usage of [{ ...w, requestsPerMonth: 4 }, { ...w, modelId: "claude-haiku-5-5" },
+            { ...w, quality: "frontier", modelId: "claude-fable-5-2" }, { ...w, quality: "economy" }]) {
+            expect(optimize([usage]).lines[0].incumbentRouting).toBeNull();
+        }
+        expect(optimize([w], { ...defaultScenario, routePercent: 0 }).lines[0].incumbentRouting).toBeNull();
+    });
+
+    it("keeps a cheaper cached incumbent and reports zero when no budget model fits", () => {
+        const cached = { ...w, provider: "OpenAI", modelId: "gpt-6-luna", task: "classification",
+            prefixPercent: 100, batchPercent: 0, outputTokens: 0 };
+        const oversized = { ...w, provider: "DeepSeek", modelId: "deepseek-flash", outputTokens: 300_000 };
+        for (const usage of [cached, oversized]) {
+            const split = optimize([usage]).lines[0].incumbentRouting!;
+            expect(split.route).toBeUndefined();
+            expect(split.saved).toBe(0);
+            expect(split.cost).toBe(split.before);
+        }
+    });
+});
+
 describe("non-overlapping billing", () => {
     it("applies batch first and prices cached traffic once at the applicable rate", () => {
         // $5 list. Prefix costs 0.8 × $0.10 + 0.2 × $2.50 = $0.58 instead of $2.

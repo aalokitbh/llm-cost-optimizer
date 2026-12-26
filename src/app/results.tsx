@@ -7,6 +7,22 @@ import { Icon } from "./art";
 const names = { model: "Model choice", cache: "Prompt caching", batch: "Batch processing",
     routing: "Easy requests", commitment: "Commitment" };
 const tierNames = ["", "Budget", "Balanced", "Frontier"];
+
+function RoutingComparison({ line }: { line: Report["lines"][number] }) {
+    const split = line.incumbentRouting;
+    if (!split) return null;
+    return <aside className="routing-comparison">
+        <h4>What if you keep {line.model.displayName} for harder requests?</h4>
+        {split.route ? <>
+            <p>Keep {split.retained.toLocaleString("en-US")} requests here and send {split.easy.toLocaleString("en-US")} easy
+                requests to {split.route.displayName}. Monthly cost falls from {usd(split.before)} to {usd(split.cost)}.</p>
+            <strong>{usd(split.saved)} / month from routing alone</strong>
+        </> : <p>No smaller model lowers the bill for the {split.easy.toLocaleString("en-US")} easy requests.
+            Keep all traffic on {line.model.displayName} at {usd(split.before)} per month.</p>}
+        <small>Separate comparison with eligible batch and cache rates, before commitment. These savings aren’t added to the combined plan.</small>
+    </aside>;
+}
+
 function reason(line: Report["lines"][number]) {
     const { chosen, model, route, savings, routedRequests } = line;
     if (!line.meetsQuality) {
@@ -68,8 +84,9 @@ export function Results({ sharing, setSharing, report, settings, onChange }: Pro
                 <label><input type="checkbox" disabled={sharing} checked={settings.offPeak}
                     onChange={e => onChange({ ...settings, offPeak: e.target.checked })}/>Use DeepSeek off-peak rates</label>
                 <label><input type="checkbox" disabled={sharing} checked={settings.committed}
-                    onChange={e => onChange({ ...settings, committed: e.target.checked })}/>Assume a 20% Meterline commitment</label>
-                <small>{settings.committed ? "Includes" : "Could add"} {usd(report.potentialCredit)} per month in hypothetical savings.</small>
+                    onChange={e => onChange({ ...settings, committed: e.target.checked })}/>Assume 20% off applicable list prices with Meterline</label>
+                <small>{settings.committed ? "Includes" : "Could add"} {usd(report.potentialCredit)} per month.
+                    This hypothetical discount stacks with eligible batch and cache rates.</small>
             </section>
         </div>
         {report.saved > 1000 && <aside className="banner">
@@ -95,6 +112,7 @@ export function Results({ sharing, setSharing, report, settings, onChange }: Pro
             </div>
             <p>{reason(line)}</p>
             {!line.meetsQuality && <p className="error">Your current model is below the requested task tier. Meeting that quality floor may cost more.</p>}
+            <RoutingComparison line={line}/>
             <details open={index === 0}>
                 <summary>Compare {line.alternatives.length} alternative{line.alternatives.length === 1 ? "" : "s"}</summary>
                 <p>Monthly estimates include available cache and batch rates, before routing or commitment. Rates below are USD per million input / output tokens.</p>
@@ -112,7 +130,12 @@ export function Results({ sharing, setSharing, report, settings, onChange }: Pro
             <summary>How to interpret this report</summary>
             <p>The baseline assumes standard, uncached requests. The calculator compares models within your quality floor, prices eligible batches, then credits only the remaining cache savings. Unknown eligibility receives no discount.</p>
             <p>This scenario assumes a {settings.hitPercent}% cache hit rate, with at least one initial write. A repeated prefix must match exactly. Actual retention and request timing matter.</p>
-            <p>The optional routing simulation treats {settings.routePercent}% of balanced requests as simple enough for a smaller model. Change this share to zero if you have no evidence of easy requests. Frontier workloads always keep their quality floor.</p>
+            <p>Routing sends {settings.routePercent}% of balanced requests to a budget model when cheaper, rounding down.
+                The 20% starting point keeps four in five on the primary model while you evaluate a smaller one.
+                Set it to zero without evidence of easy requests. Frontier traffic never splits.</p>
+            <p>The chart measures routing after model selection. The separate comparison keeps the current model for harder requests.
+                Both reprice each group independently. The optional commitment takes 20% off applicable list rates for the final traffic mix,
+                assuming full utilization and permission to stack discounts. Verify minimums and eligibility before signing.</p>
             <p>DeepSeek peak hours are 01:00–04:00 and 06:00–10:00 UTC on weekdays outside Chinese public holidays. One billing window is assumed throughout.</p>
             <p>Estimates hold token counts constant for twelve months. Quality tiers use public guidance and judgment. Validate on your workload. Meterline is fictional and its optional discount is an assumption.</p>
         </details>
