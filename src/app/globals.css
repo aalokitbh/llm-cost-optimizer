@@ -225,6 +225,15 @@ footer.wrap { margin-top: 2rem; }
 .plan strong { font-size: 1.5625rem; }
 .plan > div:last-child strong, .plan svg { color: var(--indigo); }
 .plan small { font-weight: 450; }
+.routing-comparison {
+    margin-top: 1rem;
+    padding: 1rem 1.25rem;
+    border-left: 3px solid var(--violet);
+    border-radius: 0 0.75rem 0.75rem 0;
+    background: #f7f7fc;
+}
+.routing-comparison h4 { font-weight: 650; }
+.routing-comparison strong { display: block; color: var(--indigo); margin-top: 0.5rem; }
 .card details { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
 summary { line-height: 1.75rem; }
 .alternative { border-top: 1px solid var(--rule); padding: 1rem 0; }

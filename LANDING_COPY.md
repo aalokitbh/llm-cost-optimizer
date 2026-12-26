@@ -24,7 +24,9 @@ This is an illustrative scenario. No customer testimonial or measured outcome is
 
 ### Is my data stored?
 
-Your editable workloads are saved in this browser when storage is available. Reset the form on a shared device. Optional AI intake sends the description for processing and uses a pseudonymous network identifier to enforce limits.
+Yes. The editor saves workload fields in this browser when storage is available. Reset the form on a shared device. Optional AI intake sends your description to Gemini for extraction. Tokenfold leaves that text out of drafts and reports. The server uses keyed IP tags to enforce limits.
+
+Calculating alone keeps results in the browser. **Create public link** saves a fixed report in Supabase. Anyone with the link can see models, tasks, volumes, assumptions, costs and savings. Contact details stay private. If you submit the optional form, we store your email and preferences separately even if sending fails. For delivery, Resend receives your address and report link. Reports and contacts remain until the database owner deletes them. Resetting the editor only clears the local draft.
 
 ### How accurate is this?
 

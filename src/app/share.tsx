@@ -30,11 +30,11 @@ export function Share({ report, settings, busy, setBusy }: Pending & { report: R
         } catch { setMessage("Select the link and copy it manually."); }
     }
 
-    return <section className="panel card">
-        <h2>Save and share</h2>
-        <p>We store a public snapshot until the owner deletes it. Anyone with the link can view and reshare your models, tasks,
+    return <section className="panel card" id="share-report" tabIndex={-1} aria-labelledby="share-heading">
+        <h2 id="share-heading">Save and share</h2>
+        <p>Creating a link stores a public snapshot until the owner deletes it. Anyone with the link can view and reshare your models, tasks,
             volumes, scenario assumptions, costs and savings. Contact details and pasted text stay out.
-            Copy the link before editing or leaving this report.</p>
+            No email required. Copy the link before editing or leaving this report.</p>
         {!url ? <button className="primary" disabled={busy} onClick={create}>
             {busy ? "Saving…" : "Create public link"}</button> : <>
             <a className="link" href={url} target="_blank" rel="noreferrer">{url}</a>
@@ -77,7 +77,7 @@ function Delivery({ mode, id, emailToken, report, busy, setBusy }: Pending & { m
             setBusy(true);
             setState("busy");
             const result = await postReport({ path: "/email", emailToken, payload: {
-                id, deliveryMode: mode, ...Object.fromEntries(data), alert: data.has("alert"), call: data.has("call"),
+                ...Object.fromEntries(data), id, deliveryMode: mode, alert: data.has("alert"), call: data.has("call"),
             } });
             setBusy(false);
             setState(result.state);
@@ -92,7 +92,7 @@ function Delivery({ mode, id, emailToken, report, busy, setBusy }: Pending & { m
                 </select></label>
             </div>
             {eligible.call && <label><input type="checkbox" name="call"/>Contact me about a call with Meterline</label>}
-            {eligible.alert && <label><input type="checkbox" name="alert"/>Email me about model price drops</label>}
+            {eligible.alert && <label><input type="checkbox" name="alert"/>Email me when prices drop for my stack</label>}
             <button className="primary" disabled={busy}>{busy ? "Saving…" : mode === "off" ? "Save details only" : "Save details and request email"}</button>
             <p role="status">{state && state !== "busy" && (notices[state] ?? notices.unavailable)}</p>
         </form>

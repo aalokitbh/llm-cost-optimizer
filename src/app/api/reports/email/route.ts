@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { canEmail, deliveryMode, fields, handle, Invalid, readReport, reply, reportUrl, rpc, validId } from "../../../../lib/reports/server";
-import { bands, offers } from "../../../../lib/reports/shared";
+import { bands, offers, type DeliveryMode } from "../../../../lib/reports/shared";
 
 function clean(value: unknown, max: number) {
     if (value === undefined) return "";
@@ -22,10 +22,10 @@ function contactDetails(data: Record<string, unknown>) {
     return { email, company: clean(data.company, 100), role: clean(data.role, 80), spend, call, alert };
 }
 
-async function deliver(id: string, email: string, requestedMode: unknown) {
+async function deliver(id: string, email: string, requestedMode: DeliveryMode) {
     const mode = deliveryMode();
     // Never widen consent if configuration changed while the form was open.
-    if (mode === "off" || (requestedMode !== undefined && requestedMode !== mode) ||
+    if (mode === "off" || requestedMode !== mode ||
         (mode === "test" && email !== process.env.RESEND_TEST_RECIPIENT?.trim().toLowerCase())) {
         return reply("sender_unavailable", 503);
     }
@@ -50,9 +50,10 @@ async function deliver(id: string, email: string, requestedMode: unknown) {
 export function POST(request: Request) {
     return handle(request, async (input, tag) => {
         const data = fields(input, ["id", "email", "company", "role", "spend", "call", "alert", "deliveryMode"]);
-        const { id } = data;
+        const { id, deliveryMode: requestedMode } = data;
         if (!validId(id)) throw new Invalid();
         if (!canEmail(request, id)) return reply("forbidden", 403);
+        if (requestedMode !== "off" && requestedMode !== "test" && requestedMode !== "normal") throw new Invalid();
         const contact = contactDetails(data);
         const report = await readReport(id);
         if (!report) return reply("missing", 404);
@@ -62,6 +63,6 @@ export function POST(request: Request) {
         if (result === "limit") return reply("limit", 429);
         if (result === "duplicate") return reply("duplicate", 409);
         if (result !== "saved") return reply("unavailable", 503);
-        return deliver(id, contact.email, data.deliveryMode);
+        return deliver(id, contact.email, requestedMode);
     });
 }
