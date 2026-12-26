@@ -100,8 +100,8 @@ export function Results({ sharing, setSharing, report, settings, onChange }: Pro
                     ? "Potential savings are under $50 a month" : "Your setup is already efficient at these rates"}</h2>
                 <p>Check migration costs before switching. You can sign up for price drops on your stack.</p>
             </>}
-            <p>To register interest, first create a public link showing your models, volumes and costs.
-                Contact details are optional and stay private. <a href="#share-report">Review sharing options</a></p>
+            <p>Opt-in requires a public link showing models, volumes and costs.
+                Your contact details stay private. <a href="#share-report">Review sharing options</a></p>
         </aside>}
         <h2 className="line-heading">Workload breakdown</h2>
         {report.lines.map((line, index) => <section className="panel card" key={index}>
