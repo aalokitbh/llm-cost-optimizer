@@ -89,4 +89,4 @@ Check the quality choice before confirming an AI draft. In the live test, Gemini
 
 The [production email check](TESTS.md#production-email-verification-for-22) on December 27 verified the report link and one delivery to the configured account owner. The recipient confirmed receipt. The test sender cannot email other users.
 
-See [architecture](ARCHITECTURE.md), [build log](BUILD_LOG.md), [AI assistance notes](RETRO.md), [landing copy](LANDING_COPY.md), [launch plan](GTM.md), [unit economics](UNIT_ECONOMICS.md) and [metrics](METRICS.md). The business figures are planning assumptions. The three required customer conversations and the reasons for the five self-assessment scores remain outstanding.
+See [architecture](ARCHITECTURE.md), [build log](BUILD_LOG.md), [AI assistance notes](RETRO.md), [landing copy](LANDING_COPY.md), [launch plan](GTM.md), [unit economics](UNIT_ECONOMICS.md) and [metrics](METRICS.md). The business figures are planning assumptions. The three required customer conversations remain outstanding.

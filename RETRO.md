@@ -1,45 +1,61 @@
-# Development retrospective
+# Tokenfold retrospective
 
-Codex drafted this account from the developer’s troubleshooting notes, commits and verification records. The developer identified the AI workload summary as a difficult area.
+I used ChatGPT and Codex to develop Tokenfold and draft this retrospective. The five scores are mine. Codex proposed the explanations in section 5 based on the project record.
 
-## 1. When the workload description produced no draft
+## 1. The hardest bug was a workload description that returned no draft
 
-The developer saw the manual fallback in the browser and found repeated HTTP 502 responses for `POST /api/intake` in the local terminal. Eighty automated tests had passed. The developer added development-only diagnostics to identify the stage, upstream HTTP status and error type without printing the user description or API key. A 502 alone could mean that the provider refused the request, that the response could not be parsed or that the draft failed validation.
+When I tested plain-English intake locally, the app asked me to enter the workload manually. The terminal showed repeated HTTP 502 responses from `POST /api/intake`. I had just seen 80 tests pass. The intake tests used simulated responses, so they could pass even if Gemini rejected the request our server sent.
 
-In the [#17 investigation](https://github.com/aalokitbh/llm-cost-optimizer/issues/17), a short description of 1,000 support chats with Claude Sonnet 5.6, 800 input tokens and 200 output tokens per request returned HTTP 502 locally. The mocked tests had passed. They exercised how Tokenfold handled a response, but could say nothing about whether Gemini would accept the schema.
+I needed to distinguish a rejected request from a reply that our parser could not read. I added development logging around the Gemini call, JSON parsing and validation. I could see the stage and upstream status without printing the workload or API key. Then I asked Codex to investigate the live failure.
 
-Codex investigated the failure. The Gemini project showed three HTTP 400 errors without a precise rejection reason. Nested array limits were a suspect because they increase the complexity of the provider's output grammar. The change in `d5081ad` removed both array maxima from the provider schema. The prompt still limits workloads to ten. Application code rejects oversized lists and checks that inferred fields are unique and recognized.
+The Gemini project showed three HTTP 400 errors. One possibility was that the nested arrays in our response schema had too many constraints. Codex removed two array limits from the schema sent to Gemini and kept the checks in our application. The server still rejects more than ten workloads. A separate live attempt got through the database reservation and hit a Gemini 503, so the route now explains temporary unavailability and keeps manual entry available.
 
-The [diagnostic record](PROMPTS.md#december-23-investigation-of-issue-17) also shows a successful quota reservation followed by an upstream 503. The route now distinguishes temporary unavailability and offers manual entry. A later diagnostic with longer deadlines took 4.9 seconds to reserve and 8.6 seconds for inference. The regular local endpoint subsequently returned 200 in 3.29 seconds. The quantities matched the input and yielded a $3.60 baseline. Those successes left two uncertainties. The original 400s had no confirmed cause, and the successful draft still flagged two supplied fields as inferred.
+The [local retest](PROMPTS.md#december-23-investigation-of-issue-17) returned 200 in 3.29 seconds. The draft preserved 1,000 monthly requests, 800 input tokens and 200 output tokens per request. The estimate came to $3.60. The draft still marked the model and monthly volume as inferred even though the input supplied both. That is why I would keep a live check that compares individual fields. The successful request also left the cause of the earlier 400s unresolved.
 
-## 2. Reversing the list-price filter
+## 2. I changed the order of operations in the cost calculation
 
-The earlier implementation notes describe an initial rule that excluded models with higher standard prices. That shortcut would simplify the shortlist and keep every savings bar positive. It also discards a model before the calculator has evaluated whether the workload qualifies for its lower cache prices. The ranking in `4177c0b` already uses the revised approach. The working notes are the evidence for the earlier filter. No separate commit preserves it.
+My first version of [the token-cost helper](src/lib/cost/token-cost.ts) multiplied the token count by the price per million and then divided by one million. I tried 250,000 tokens at a sample rate of $2 per million. The answer was $0.50, and the test passed.
 
-The [regression case](src/lib/cost/optimize.test.ts) makes the difference measurable. It uses 1,000 requests, each with 1,000 identical input tokens and one output token. The current Ministral 3 (3B) costs $0.1001 for the month. Haiku 5.5 at standard rates would cost $0.1005. Rejecting the extra $0.0004 would miss the effect of the repeated prefix. With 800 reads at $0.01 per million tokens and 200 writes at $0.125, input costs $0.008 plus $0.025. Output adds $0.0005. The total is $0.0335 and savings are $0.0666.
+During review with ChatGPT, I changed my mind about doing the multiplication first. The clearest example uses one million tokens at `Number.MAX_VALUE`, the largest finite number JavaScript can represent. It is an artificial test rate. At exactly one million tokens, the cost should equal the quoted rate. My original formula multiplied that rate by a million first, producing `Infinity`. Dividing afterward could never recover the answer.
 
-The reversal changes the explanation as well as the ranking. Tokenfold compares eligible costs and preserves the negative model change so that every component reconciles. The earlier retrospective attributed this example to batching. The fixture has zero batch traffic. Caching accounts for the difference.
+I changed the formula to `(tokens / TOKENS_PER_MILLION) * pricePerMillionUsd`. For that example the first operation gives one. I also added a check on the result. At two million tokens and the same test rate, the final cost exceeds JavaScript’s finite range, so the helper throws a `RangeError`.
 
-## 3. How the intake prompt evolved in #26
+I made this change before the [first implementation commit](https://github.com/aalokitbh/llm-cost-optimizer/commit/247e5a90beef7f371e1b725f55b817e504276e82). The [tests](src/lib/cost/token-cost.test.ts) preserve both boundaries. Tiny charges matter more in practice. At a sample rate of $0.25 per million, a single token costs $0.00000025. Rounding each charge to cents would erase the entire $0.25 across a million identical requests.
 
-On December 25 the paired assistant tested revision `692d6e1` with this synthetic input, preserved in the [route regression](src/lib/intake/intake.test.ts).
+## 3. How a valid Gemini response changed the user's quality requirement
+
+On December 25, the assistant tested the deployed intake with this [synthetic workload](src/lib/intake/intake.test.ts).
 
 > Our support chatbot uses Anthropic Claude Sonnet 5.6 (claude-sonnet-5-6) for 1000 chat requests per month. Each request averages 800 input tokens and 200 output tokens. Good enough is fine. The repeated input prefix is 0% and 0% can wait 24 hours.
 
-Gemini selected `economy`. That was a valid enum value, but it lowered the user's quality floor. The review step stopped calculation until the paired assistant corrected the field to `balanced` and confirmed it. The old prompt supplied a default while leaving the mapping from the editor's wording implicit.
+Gemini returned `economy`. That value passed schema validation. Accepting it would have allowed the calculator to recommend models below the user's chosen quality floor. The review screen marked the field as inferred and blocked calculation until confirmation. The assistant corrected it to `balanced` before calculating the estimate.
 
-Commit `6aea85c` put all three UI labels and their meanings into the [prompt](PROMPTS.md#full-system-instruction). A deterministic check handles a single validated workload with one unambiguous standalone choice. A correction changes only quality and keeps it marked for review. Tests also exposed a failure when “Do not choose” and the following label appeared on separate lines. Commit `2985880` keeps the negation attached. Ambiguous statements, questions and multiple workloads stay subject to manual judgment. Mocked route and browser checks exercise the fix. The revised prompt still needs a live check.
+The original prompt gave a default for missing quality. It left Gemini to interpret wording that the editor already defined precisely. Codex updated the [prompt](PROMPTS.md#full-system-instruction) to map “Must stay frontier” to `frontier`, “Good enough is fine” to `balanced`, and “Cheapest that works” to `economy`.
 
-## 4. AI coding tools and verification
+For a single workload, the server also looks for one unambiguous choice written as a standalone statement. If the model disagrees, the server corrects that field and flags it for review. One regression test puts “Do not choose” on the line above a label. Treating each line independently would reverse the user's meaning. The revised check keeps those lines together.
 
-The developer used ChatGPT to discuss Git, TypeScript, Vitest and the token-cost formula, wrote the initial helper and tests and ran them locally. On December 23 the developer authorized Codex to automate part of the roadmap. Codex researched rates, implemented the baseline and comparison engine, built the editor and intake, wrote tests and documentation, and handled GitHub work including earlier pull requests and merges. The paired assistant conducted the hosted checks attributed in [TESTS.md](TESTS.md). Codex checked and edited the supplied Day 6 planning drafts, added the incumbent comparison and delivery checks, and captured the local browser walkthrough.
+The [simulated tests](TESTS.md#simulated-quality-review-for-26) cover those cases. The revised prompt still needs a live Gemini check.
 
-There are different verification boundaries for each tool. Gemini proposes structured drafts. Validated counts, published rate cards and deterministic code control the bill. The paired assistant's synthetic check of `5bc51cd` exposed an email consent bug. Omitting the delivery mode reached a mocked sender even though the UI normally supplied it. The new regression checks for rejection before storage or delivery.
+## 4. What I delegated to AI and where I intervened
 
-One mistake the developer caught directly was the assistant generating a whole baseline before the developer could review the design in stages. The developer stopped that approach, set aside the ZIP and initialized an empty project on the Mac. The [first commit](https://github.com/aalokitbh/llm-cost-optimizer/commit/0478024cca89fdeba9f15e9ea4dcb5b0ac3cad01) contained just the README. The developer then implemented the token-cost helper and inspected its failing and passing tests before moving on. Later automation was explicitly authorized for individual milestones. Customer evidence, credentials and the submission decision stayed with the developer.
+ChatGPT initially misunderstood how I wanted to work and generated an entire baseline. When I saw the ZIP, I realized that I would have to explain design decisions I had never made. I set it aside, created an empty directory on my Mac, initialized Git and connected it to GitHub over SSH. My [first commit](https://github.com/aalokitbh/llm-cost-optimizer/commit/0478024cca89fdeba9f15e9ea4dcb5b0ac3cad01) contained only the README.
 
-A separate correction came from the AI-assisted review of the price-filter example above. The original draft credited batch savings. The regression test has no batch traffic, and recalculating the cache read and write charges explains the difference.
+I used ChatGPT to work through TypeScript, Vitest and the billing formula. I wrote the first token-cost function and ran the tests locally. The first run failed because the test called a function that did not exist yet. Later, nine validation cases failed while the three ordinary cases passed. I added the input checks and reran the suite.
+
+On December 23, with the deadline approaching, I authorized more automation. Codex researched prices, implemented substantial parts of the cost engine, editor, AI intake and report delivery, and helped with tests, documentation, pull requests and deployment. The [build log](BUILD_LOG.md) records the work by day.
+
+I didn’t trust a passing test suite to establish that a live service worked. The intake failure was one reason. For email, the assistant verified that Resend marked one message delivered, and I confirmed that it reached my mailbox. That [test](TESTS.md#production-email-verification-for-22) covers the account owner only.
+
+An earlier AI draft of this retrospective also credited batching for a saving in the [model comparison test](src/lib/cost/optimize.test.ts). The AI-assisted review caught that the example had zero batch traffic. Caching accounted for the saving.
 
 ## 5. Self-assessment
 
-The developer has provided scores for discipline, code quality, design sense, problem-solving and product thinking. The reasons for those scores are still pending.
+- **Discipline — 6/10.** I kept a daily build log and worked through issues and pull requests, but I left the three required customer conversations undone even though I knew about them on the first day.
+
+- **Code quality — 8/10.** I give the most weight to the tests that catch double-counted savings and invalid inputs, with room to improve coverage of the point where our server sends a real request to Gemini.
+
+- **Design sense — 8/10.** The results screen shows the monthly bill and the contribution of each change, but the separate routing comparison still asks readers to understand why two visible savings figures cannot be added together.
+
+- **Problem-solving — 8/10.** I traced the failed draft from the browser to the intake route and added diagnostics, while the exact cause of the provider's initial rejections remained unresolved even after the route worked again.
+
+- **Product thinking — 7/10.** People can see an estimate before sharing contact details and adjust assumptions themselves, but without interviews I have little evidence about which recommendations a team paying for inference would actually adopt.
