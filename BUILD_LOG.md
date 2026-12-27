@@ -1,5 +1,7 @@
 # Build Log
 
+The technical findings for Days 4–6 below were reconciled on December 27 against the commits and checks linked in each entry. They describe what those checks established. Hours count only time reported by the developer.
+
 ## Day 1 — 2026-12-21
 
 **Hours worked:** Approx 5 Hours
@@ -64,7 +66,7 @@ the baseline cost calculator.
 
 **Shipped today:** Implemented public report snapshots, savings cards, optional private lead capture and backend email requests for #19 and #20. The paired assistant successfully applied the reports migration to hosted Supabase, stored a synthetic lead, confirmed duplicate prevention and verified that the public snapshot excluded private contact data. For PR #21, added creator-only email authorization and longer report deadlines. Local lint, type checks, all 103 tests and the production build passed. [Verification notes](TESTS.md#report-sharing-and-email) distinguish the local simulations from the hosted checks.
 
-**Learned:** Pending personal reflection.
+**Learned:** The original four-second wait was shorter than the observed 5.5–9.4 second database responses. A timeout leaves the outcome uncertain. The [report checks](TESTS.md#december-24-verification) show why the app avoids automatic retries.
 
 **Stuck on:** The paired assistant observed hosted Supabase response times of 5.5–9.4 seconds. The four-second cutoff caused report creation failures and unavailable public previews. Raised the deadline to 15 seconds per report RPC and verified the change locally with simulated delays. Database writes have no automatic retry.
 
@@ -77,22 +79,24 @@ the baseline cost calculator.
 **Shipped today:** For #23, raised the intake reservation and browser deadlines to 15 and 35 seconds, kept one attempt per stage and checked the $4.325376 rolling ceiling. Protected pending saves and sends, improved keyboard focus and field contrast, and kept creator-only contact opt-in available in all three delivery modes. Added [production browser checks](TESTS.md#production-verification-for-23) to CI. PR #25 merged into `main` at `692d6e1` with green CI.
 For [#24](TESTS.md#december-25-production-evidence-for-24), the paired assistant recorded [mobile PageSpeed scores](https://pagespeed.web.dev/analysis/https-tokenfold-rho-vercel-app/akju3ocxwhn0mbp2dd1d1v?form_factor=mobile) of 100/100/100 for Performance, Accessibility and Best Practices on the initial [Tokenfold homepage](https://tokenfold-rho.vercel.app). After production configuration, the paired assistant verified two public snapshots, Open Graph and Twitter tags, distinct 1200 × 630 PNGs, creator-only contact storage with the sender off and duplicate rejection.
 
-**Learned:** Pending personal reflection.
+**Learned:** A response can pass schema validation and still change the user’s meaning. Gemini returned a valid but lower quality level in the [deployed example](TESTS.md#december-25-production-evidence-for-24). Requiring review kept that choice from silently changing the estimate.
 
-**Stuck on:** Pending personal reflection. In the paired assistant’s live test, Gemini returned `economy` for “Good enough is fine.” The draft flagged quality as inferred and blocked calculation until review. Manually correcting the choice to `balanced` and confirming yielded $3.60 per month. The subsequent [#26 correction](TESTS.md#simulated-quality-review-for-26) was verified with simulated responses only.
+**Stuck on:** In the paired assistant’s live test, Gemini returned `economy` for “Good enough is fine.” The draft flagged quality as inferred and blocked calculation until review. Manually correcting the choice to `balanced` and confirming yielded $3.60 per month. The subsequent [#26 correction](TESTS.md#simulated-quality-review-for-26) was verified with simulated responses only.
 
-**Tomorrow:** Pending personal plan. Inbox delivery verification remains open in [#22](https://github.com/aalokitbh/llm-cost-optimizer/issues/22).
+**Tomorrow:** The open technical follow-up was inbox delivery verification in [#22](https://github.com/aalokitbh/llm-cost-optimizer/issues/22).
 
 ## Day 6 — 2026-12-26
 
-**Hours worked:** Pending personal time log.
+**Hours worked:** Approximately 7
 
 **Shipped today:** On `feat/submission-readiness`, Codex checked the supplied launch drafts and recalculated the acquisition funnel for #28. For #29, it added a separate estimate that keeps harder requests on the current model, required explicit delivery choices and surfaced optional offers before public sharing. It checked prices and tiers against the repository evidence, updated the technical documentation and recorded a [synthetic browser walkthrough](README.md#walkthrough) for #30. Local checks passed lint, type checking, 143 unit tests, the production build, 14 Chromium cases and isolated PostgreSQL checks.
 
+After [PR #31](https://github.com/aalokitbh/llm-cost-optimizer/pull/31) merged, CI passed on `0f1c23c`. The paired assistant checked the example, two public reports and both preview images on the [deployed revision](TESTS.md#release-verification-for-pr-31).
+
 The paired assistant separately verified baseline `5bc51cd` with 132 unit tests, 6,480 additional in-memory scenarios and two existing synthetic production reports with their preview images. The [December 25 mobile audit](https://pagespeed.web.dev/analysis/https-tokenfold-rho-vercel-app/e2ssr0jqu0hr9cm6l3m281?form_factor=mobile) scored 91 for Performance and 100 each for Accessibility and Best Practices on that baseline. See [verification scope](TESTS.md#december-26-evidence).
 
-**Learned:** Pending personal reflection.
+**Learned:** The routing estimate depends on the baseline. The example’s $170.44 saving assumes the original model handles the harder requests. Adding it to the plan that replaces that model would count incompatible choices together. The [deployed comparison](TESTS.md#release-verification-for-pr-31) keeps the two calculations separate.
 
-**Stuck on:** A paired-assistant test of the previous version showed an omitted delivery mode reaching a mocked sender. The regression now rejects that input before storage. General inbox delivery remains unverified. The catalogue has evidence for only two independent DeepSeek endpoints. Three real customer conversations, the developer’s personal retrospective and the Day 6 time log remain outstanding.
+**Stuck on:** A paired-assistant test of the previous version showed an omitted delivery mode reaching a mocked sender. The regression now rejects that input before storage. General inbox delivery remains unverified. The catalogue has evidence for only two independent DeepSeek endpoints. Three real customer conversations and the developer’s final retrospective remain outstanding.
 
-**Tomorrow:** Pending personal plan. The developer retains the review and submission decision.
+**Tomorrow:** The [release checklist](https://github.com/aalokitbh/llm-cost-optimizer/issues/30#issuecomment-8090335325) recorded the outstanding interviews, delivery check and final review. The developer retains the submission decision.

@@ -8,7 +8,7 @@ Tokenfold helps developers, founders and engineering teams estimate their LLM AP
 
 [Watch or download the silent demo](https://raw.githubusercontent.com/aalokitbh/llm-cost-optimizer/da458a2343ee8ce423796d0fb2e9924d155ec4de/docs/media/tokenfold.webm) · [Repository copy](docs/media/tokenfold.webm) · 36 seconds, WebM, 4.9 MiB
 
-The demo uses the built-in synthetic example in a local production build. It raises the easy share from 20% to 30%, enables the hypothetical commitment and reviews the sharing disclosure without publishing a report. The screenshots below show the starting assumptions. The live site may run an earlier revision.
+The demo uses the built-in synthetic example in a local production build. It raises the easy share from 20% to 30%, enables the hypothetical commitment and reviews the sharing disclosure without publishing a report. The screenshots below show the starting assumptions. The [production checks](TESTS.md#release-verification-for-pr-31) reproduce the same calculation on the deployed site.
 
 ### 1. Separate chat from overnight tagging
 
@@ -77,10 +77,16 @@ Rolling hourly limits are 20 snapshots and five email attempts per IP, with thre
 
 ## Project status
 
+[Release `0f1c23c`](https://github.com/aalokitbh/llm-cost-optimizer/pull/31) passed [CI](https://github.com/aalokitbh/llm-cost-optimizer/actions/runs/51931459109) and went live on December 26. Its [mobile Lighthouse run](https://pagespeed.web.dev/analysis/https-tokenfold-rho-vercel-app/8h2f6yefjub3syacphr8cq?form_factor=mobile) measured 100 for Performance, Accessibility and Best Practices. These are measurements from one homepage run. The [release checks](TESTS.md#release-verification-for-pr-31) describe what was tested on the live site.
+
+The catalogue covers 20 models across six providers. The [direct DeepSeek API](https://api-docs.deepseek.com/quick_start/pricing/) lists two distinct models. Its legacy Flash names map to the same model, so the requested third DeepSeek tier is a coverage gap.
+
 The [December 25 production checks](TESTS.md#december-25-production-evidence-for-24) covered revision `692d6e1`, including AI draft review, public reports, social previews and creator-only contact storage with email off. The initial homepage scored 100 for Performance, Accessibility and Best Practices on mobile.
 
-The [December 25 mobile audit for `5bc51cd`](https://pagespeed.web.dev/analysis/https-tokenfold-rho-vercel-app/e2ssr0jqu0hr9cm6l3m281?form_factor=mobile) scored **91 Performance, 100 Accessibility and 100 Best Practices**. Neither run measures this feature branch.
+The [December 25 mobile audit for `5bc51cd`](https://pagespeed.web.dev/analysis/https-tokenfold-rho-vercel-app/e2ssr0jqu0hr9cm6l3m281?form_factor=mobile) scored **91 Performance, 100 Accessibility and 100 Best Practices**. This run preceded the routing and delivery changes in PR #31.
 
-Check the quality choice before confirming an AI draft. In the live test, Gemini interpreted **Good enough is fine** as **Cheapest that works**. The [#26 correction](TESTS.md#simulated-quality-review-for-26) has been tested with simulated responses only. Inbox delivery remains pending in [#22](https://github.com/aalokitbh/llm-cost-optimizer/issues/22).
+Check the quality choice before confirming an AI draft. In the live test, Gemini interpreted **Good enough is fine** as **Cheapest that works**. The [#26 correction](TESTS.md#simulated-quality-review-for-26) has been tested with simulated responses only.
 
-See [architecture](ARCHITECTURE.md), [build log](BUILD_LOG.md), [AI assistance notes](RETRO.md), [landing copy](LANDING_COPY.md), [launch plan](GTM.md), [unit economics](UNIT_ECONOMICS.md) and [metrics](METRICS.md). The business figures are planning assumptions. Customer conversations and personal self-assessment are outstanding.
+The [production email check](TESTS.md#production-email-verification-for-22) on December 27 verified the report link and one delivery to the configured account owner. The recipient confirmed receipt. The test sender cannot email other users.
+
+See [architecture](ARCHITECTURE.md), [build log](BUILD_LOG.md), [AI assistance notes](RETRO.md), [landing copy](LANDING_COPY.md), [launch plan](GTM.md), [unit economics](UNIT_ECONOMICS.md) and [metrics](METRICS.md). The business figures are planning assumptions. The three required customer conversations and the reasons for the five self-assessment scores remain outstanding.

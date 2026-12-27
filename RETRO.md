@@ -1,10 +1,12 @@
 # Development retrospective
 
-These notes document the work and evidence available on December 26. Codex drafted the accounts below. The developer still needs to confirm the personal choices and reflections, including which bug was hardest.
+Codex drafted this account from the developer’s troubleshooting notes, commits and verification records. The developer identified the AI workload summary as a difficult area.
 
-## 1. Investigating the failed intake in #17
+## 1. When the workload description produced no draft
 
-A short description of 1,000 support chats with Claude Sonnet 5.6, 800 input tokens and 200 output tokens per request returned HTTP 502 locally. The mocked tests had passed. They exercised how Tokenfold handled a response, but could say nothing about whether Gemini would accept the schema.
+The developer saw the manual fallback in the browser and found repeated HTTP 502 responses for `POST /api/intake` in the local terminal. Eighty automated tests had passed. The developer added development-only diagnostics to identify the stage, upstream HTTP status and error type without printing the user description or API key. A 502 alone could mean that the provider refused the request, that the response could not be parsed or that the draft failed validation.
+
+In the [#17 investigation](https://github.com/aalokitbh/llm-cost-optimizer/issues/17), a short description of 1,000 support chats with Claude Sonnet 5.6, 800 input tokens and 200 output tokens per request returned HTTP 502 locally. The mocked tests had passed. They exercised how Tokenfold handled a response, but could say nothing about whether Gemini would accept the schema.
 
 Codex investigated the failure. The Gemini project showed three HTTP 400 errors without a precise rejection reason. Nested array limits were a suspect because they increase the complexity of the provider's output grammar. The change in `d5081ad` removed both array maxima from the provider schema. The prompt still limits workloads to ten. Application code rejects oversized lists and checks that inferred fields are unique and recognized.
 
@@ -34,8 +36,10 @@ The developer used ChatGPT to discuss Git, TypeScript, Vitest and the token-cost
 
 There are different verification boundaries for each tool. Gemini proposes structured drafts. Validated counts, published rate cards and deterministic code control the bill. The paired assistant's synthetic check of `5bc51cd` exposed an email consent bug. Omitting the delivery mode reached a mocked sender even though the UI normally supplied it. The new regression checks for rejection before storage or delivery.
 
-The earlier AI-assisted retrospective also misidentified the discount in the price-filter example. The correction above comes from inspecting the test and recalculating the bill. Neither case establishes that the developer personally caught the error. A first-hand example and the developer's own assessment of what they trusted remain pending.
+One mistake the developer caught directly was the assistant generating a whole baseline before the developer could review the design in stages. The developer stopped that approach, set aside the ZIP and initialized an empty project on the Mac. The [first commit](https://github.com/aalokitbh/llm-cost-optimizer/commit/0478024cca89fdeba9f15e9ea4dcb5b0ac3cad01) contained just the README. The developer then implemented the token-cost helper and inspected its failing and passing tests before moving on. Later automation was explicitly authorized for individual milestones. Customer evidence, credentials and the submission decision stayed with the developer.
+
+A separate correction came from the AI-assisted review of the price-filter example above. The original draft credited batch savings. The regression test has no batch traffic, and recalculating the cache read and write charges explains the difference.
 
 ## 5. Self-assessment
 
-Pending the developer’s own 1–10 scores and reasons for discipline, code quality, design sense, problem-solving and product thinking.
+The developer has provided scores for discipline, code quality, design sense, problem-solving and product thinking. The reasons for those scores are still pending.
