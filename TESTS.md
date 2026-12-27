@@ -84,7 +84,7 @@ After production configuration, the paired assistant verified the following flow
 
 - **Live Gemini intake.** The [Claude Sonnet 5.6 chat example](PROMPTS.md#december-25-observation-for-issue-26) came back with the correct model and volumes but inferred `economy` for “Good enough is fine.” Calculation was blocked while review was unchecked. Manually selecting `balanced` and confirming produced a $3.60 monthly baseline. The [simulated #26 fix](#simulated-quality-review-for-26) came later.
 - **Public reports.** Two public snapshots stored in Supabase opened successfully. Both included Open Graph (OG) and Twitter tags, and their 1200 × 630 PNGs differed.
-- **Contact storage.** With the Resend sender off, the creator-only form saved private contact details and rejected a duplicate. No email was sent. Inbox verification remains open in [#22](https://github.com/aalokitbh/llm-cost-optimizer/issues/22).
+- **Contact storage.** With the Resend sender off, the creator-only form saved private contact details and rejected a duplicate. No email was sent. Inbox verification was still pending on December 25. The [December 27 owner-only test](#production-email-verification-for-22) records the later delivery and receipt.
 
 ## Delivery consent regression for #29
 
@@ -115,6 +115,30 @@ For PR #25, the local run passed lint, TypeScript, 113 Vitest tests, the product
 The paired assistant checked baseline `5bc51cd` and reported passing lint, type checks and 132 unit cases. An additional 6,480 in-memory scenarios across 20 models reconciled totals to component savings. These were one-off checks outside the checked-in test count. Both existing synthetic production report pages and their distinct 1200 × 630 PNGs served successfully. [Main CI](https://github.com/aalokitbh/llm-cost-optimizer/actions/runs/51755272719) passed at that revision.
 
 Codex ran the submission branch locally with Node 22.24.0. The rate audit compared the 20 catalogue entries, both DeepSeek schedules and all 120 task placements with the local evidence files. It preserved the December 23 source dates. The browser walkthrough used a local production server with external and API requests blocked. Chromium played the 1360 × 850 WebM through 35.6 seconds with zero audio tracks. These checks provide no new live provider or deployment evidence.
+
+## Release verification for PR #31
+
+On December 26, [main CI](https://github.com/aalokitbh/llm-cost-optimizer/actions/runs/51931459109) passed for `0f1c23c`, including the isolated PostgreSQL job, production build, client asset scan and browser tests. The paired assistant confirmed that Vercel served this commit. On December 27, the public copies of all three screenshots and the WebM returned HTTP 200 and matched the checked-out files byte for byte. The [release audit](https://github.com/aalokitbh/llm-cost-optimizer/issues/30#issuecomment-8090335325) links to the mobile Lighthouse run.
+
+To reproduce the manual check, load **Try an example** in an empty browser profile, reload and calculate savings. Both lines persisted. The $1,725 monthly baseline fell to an estimated $82.60 at the default settings. The $170.44 estimate for keeping the current model on harder requests was shown separately. Setting the easy share to 30% and enabling the assumed 20% commitment produced $62.79 per month.
+
+On December 27, the paired assistant compared the local Git tree with the merged tree and reran lint, TypeScript without incremental output and all 143 Vitest cases successfully. The local PostgreSQL rerun stopped at initialization because shared memory was unavailable in the sandbox. The remote CI result above is the database evidence for this revision.
+
+Read-only checks returned HTTP 200 for the homepage and two existing synthetic reports. The reports showed $3.60 and $10.00 baselines with estimated monthly savings of $3.40 and $9.48, respectively. Each had its own 1200 × 630 PNG, Open Graph and Twitter card tags. A limited scan of the HTML and nine homepage assets found no matching credential or test contact values. The three public screenshots and WebM matched the tracked bytes.
+
+The [published Gemini 3.1 Flash-Lite text rates](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite) and [model limits](https://aistudio.google.com/docs/models/gemini-3.1-flash-lite) were rechecked on December 27. At the full limits the cost is (1,048,576 × $0.25 + 65,536 × $1.50) / 1,000,000 = $0.360448. Twelve [reservations](supabase/intake.sql) total $4.325376 over the rolling 24-hour window plus one minute. This assumes an exclusive key, one request per successful reservation and unchanged standard text rates. This checks the implementation against published rates. Actual account charges were not inspected.
+
+The assistant also exercised the report creation and lead routes in memory. Twelve synthetic cases covered call interest, price alerts, ineligible choices, missing consent, opt-in with sending off, duplicate and quota responses, sender rejection, test-recipient restrictions and missing creator authorization. Storage and email were mocked. These extra checks are outside the checked-in test count. No email, live Gemini request or hosted write was made during these simulated checks.
+
+## Production email verification for #22
+
+On December 27, 2026 (IST), the paired assistant tested the owner-only Resend sender after Vercel redeployed `0f1c23c` to the canonical HTTPS domain. The [verification record](https://github.com/aalokitbh/llm-cost-optimizer/issues/22#issuecomment-8109580488) omits contact details, report IDs and credentials.
+
+One synthetic chat workload used 2,500 monthly requests, 800 input tokens and 200 output tokens per request. The assistant created one public snapshot and requested one message for the approved account owner. No marketing preferences were selected. Tokenfold reported acceptance. Resend showed one outbound message marked **Delivered**. The recipient separately confirmed receiving the test message. The test sender supports only the configured owner. Other recipients can save their details and copy the link. Sending to them requires a [verified sending domain](https://resend.com/docs/api-reference/errors).
+
+The URL in the outgoing message matched the public snapshot URL and had no query string or fragment. It opened in a second browser with the same $9.00 baseline, $0.49 estimated monthly cost and $8.51 estimated monthly savings. A separate GET returned HTTP 200 and `no-store`. The HTML scan found no email address pattern or tested authorization field names. The Open Graph and Twitter image URLs matched and returned a 1200 × 630 PNG. This check covered one synthetic report.
+
+To check duplicate handling without risking another message, the assistant reran `node_modules/.bin/vitest run --no-cache src/lib/reports/reports.test.ts -t 'allows the creator to request delivery once without forwarding the signature'`. The case passed with two requests, HTTP 202 then 409, and a single mocked provider call. The earlier hosted duplicate check ran with sending disabled. Live duplicate suppression with delivery enabled remains unverified.
 
 ## Case inventory
 
